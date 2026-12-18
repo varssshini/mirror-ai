@@ -75,10 +75,10 @@ class ContextMenu(unittest.TestCase):
                 items = menu_items()
                 for want in ["Edit block", "Delete block", "Move block", "Resize block", "Add block here"]:
                     self.assertTrue(any(x.startswith(want) for x in items), f"{want} missing: {items}")
-                for gone in ("Copy format", "Apply format"):                  # V22: format options removed
+                for gone in ("Copy format", "Apply format"):                  # V22: format options removed from the page
                     self.assertNotIn(gone, items)
-                for hidden in ("#rich-family", "#rich-size", "#rich-spacing", "#rich-painter", "#rich-paste"):
-                    self.assertFalse(pg.locator(hidden).is_visible(), hidden + " should be hidden")
+                for removed in ("#rich-family", "#rich-size", "#rich-spacing", "#rich-painter", "#rich-paste"):
+                    self.assertEqual(pg.locator(removed).count(), 0, removed + " should be gone from the page")
                 for shown in ('[data-cmd="bold"]', "#rich-color", '[data-align="left"]'):
                     self.assertTrue(pg.locator(shown).is_visible(), shown + " should stay")
 
