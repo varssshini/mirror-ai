@@ -61,8 +61,33 @@ class Job:
         return d
 
 
+_DAILY_EVENTS = ("JOB ", "DONE", "WARNING", "FAILED", "STOPPED", "BUDGET", "EDIT")
+
+
+def daily_log(job: "Job", text: str) -> None:
+    """One line per event in LOG/daily/YYYY-MM-DD.log (a new file every day), each with date and time.
+    Progress ('STAGE ...') lines stay in the per-job log only."""
+    if not text.startswith(_DAILY_EVENTS):
+        return
+    now = datetime.now()
+    first = text.splitlines()[0]
+    if text.startswith("JOB "):      # JOB <id> + file / languages / provider / model on one line
+        info = {k.strip(): v.strip() for k, _, v in (ln.partition(":") for ln in text.splitlines()[1:8]) if v}
+        first = (f"{first} | {info.get('file', '')} | {info.get('languages', '')} | "
+                 f"{info.get('provider', '')} {info.get('model', '')}").strip()
+    else:
+        first = f"JOB {job.id} | {job.filename} | {first}"
+    try:
+        folder = config.LOGS_DIR / "daily"
+        folder.mkdir(parents=True, exist_ok=True)
+        with open(folder / f"{now.strftime('%Y-%m-%d')}.log", "a", encoding="utf-8") as f:
+            f.write(f"[{now.strftime('%Y-%m-%d %H:%M:%S')}] {first}\n")
+    except OSError:
+        log.exception("could not write daily log")
+
+
 def job_log(job: "Job", text: str) -> None:
-    """Append a timestamped line to LOG/<job>/00_job.txt."""
+    """Append a timestamped line to LOG/<job>/00_job.txt, and key events to the daily log."""
     if not job.log_dir:
         return
     try:
@@ -71,6 +96,7 @@ def job_log(job: "Job", text: str) -> None:
             f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {text}\n")
     except OSError:
         log.exception("could not write job log")
+    daily_log(job, text)
 
 
 class JobStore:
