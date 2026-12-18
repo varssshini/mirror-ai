@@ -246,7 +246,7 @@ def segments(job_id: str):
                 "flags": p.flags, "fit": p.fit, "edited": p.edited, "cell": p.cell is not None,
                 "rich": p.rich, "size": p.size, "family": p.family, "color": p.color, "bold": p.bold, "italic": p.italic,
                 "align": p.align, "avail": p.avail, "pitch": p.pitch,
-                "dutch": dutch,
+                "dutch": dutch, "added": p.id.startswith("added-"),
                 **({"protected": pm.protected} if dutch else {}),
                 **({"initial_segment": {"target": old.target if old.translate else None, "source": old.source,
                     "bbox": old.bbox, "page_size": [pm.width, pm.height], "fit": old.fit,
@@ -287,6 +287,28 @@ class Edit(BaseModel):
 
 class EditBody(BaseModel):
     edits: list[Edit]
+
+
+class AddBlock(BaseModel):
+    page: int
+    x: float = 0.1          # where the new block's top-left corner goes, as a fraction of the page width
+    y: float = 0.1          # ... and of the page height
+    text: str = "New text"
+
+
+@app.post("/api/jobs/{job_id}/segments")
+def add_segment(job_id: str, body: AddBlock):
+    """Add a new text block to a page. It appears as a regular segment; apply the edits to render it."""
+    job = _job_or_404(job_id)
+    if job.status == "running":
+        raise HTTPException(409, "This translation is still running. Add blocks once it has finished.")
+    if not (job.dir / "model.json").exists():
+        raise HTTPException(409, "Nothing to edit yet.")
+    try:
+        new_id = get_store().add_block(job, body.page, body.x, body.y, body.text)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return next(s for s in segments(job_id) if s["id"] == new_id)
 
 
 @app.patch("/api/jobs/{job_id}/segments")

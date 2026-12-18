@@ -61,7 +61,7 @@ class Job:
         return d
 
 
-_DAILY_EVENTS = ("JOB ", "DONE", "WARNING", "FAILED", "STOPPED", "BUDGET", "EDIT")
+_DAILY_EVENTS = ("JOB ", "DONE", "WARNING", "FAILED", "STOPPED", "BUDGET", "EDIT", "ADD ")
 
 
 def daily_log(job: "Job", text: str) -> None:
@@ -234,6 +234,20 @@ class JobStore:
         self.gates.pop(job.id, None)
         job.budget = {}
         self.save(job)
+
+    def add_block(self, job: Job, page: int, fx: float, fy: float, text: str) -> str:
+        """Add a new text block to a finished job's model (no re-render: that happens when the edits are applied)."""
+        from .engine.add_block import make_block
+        model_path = job.dir / "model.json"
+        with self.lock:
+            model = pipeline.load_model(model_path)
+            initial_path = job.dir / "initial_model.json"
+            if not initial_path.exists():
+                pipeline.save_model(model, initial_path)      # keep the untouched model for "Reset document"
+            block = make_block(model, page, fx, fy, text)
+            pipeline.save_model(model, model_path)
+        job_log(job, f"ADD {block.id} page {page + 1}: {text}")
+        return block.id
 
     def rerender(self, job: Job, edits: list[dict]) -> Job:
         model_path = job.dir / "model.json"

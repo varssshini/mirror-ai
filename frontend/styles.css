@@ -403,3 +403,5 @@ legend { padding: 0; margin-bottom: 8px; }
 .deleted-panel .deleted-restore{white-space:nowrap}
 .deleted-empty{margin:2px 0;color:#667085;font-size:13px}
 #rich-restore:not(:disabled){font-weight:600}
+.dutch-proof.adding .boxes { cursor: crosshair; }
+#rich-add.active { background: #1f6feb; color: #fff; }
