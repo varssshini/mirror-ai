@@ -182,6 +182,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     dutch_translation = nl.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"  # Dutch number rules
     from ..languages import pl
     polish_translation = pl.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"
+    from ..languages import sv as swedish
+    swedish_translation = swedish.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"
     if adv_translation:
         # Pen marks that OCR misread as text are retired as deleted blocks: never translated or typeset.
         paras = [p for p in model.paragraphs() if not (p.rich and p.rich.get("deleted"))]
@@ -201,10 +203,17 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
                 numeric_flags[p.id] = pl_flags
             except Exception:  # noqa: BLE001
                 ptext, values = protect(p.source, ocr=p.id in scanned_ids)
+        elif swedish_translation:
+            # Swedish <-> American English: dates, times, amounts and numbers are converted by rule (sv.py)
+            try:
+                ptext, values, sv_flags = swedish.protect(p.source, settings.source_lang, settings.glossary)
+                numeric_flags[p.id] = sv_flags
+            except Exception:  # noqa: BLE001
+                ptext, values = protect(p.source, ocr=p.id in scanned_ids)
         else:
             ptext, values = protect(p.source, ocr=p.id in scanned_ids)
         protected_map[p.id] = (ptext, values)
-        if polish_translation and not needs_translation(ptext):
+        if (polish_translation or swedish_translation) and not needs_translation(ptext):
             if values:                                   # a block that is only a date or an amount: converted, not translated
                 p.target = restore(ptext, values)
                 p.flags = p.flags + numeric_flags.get(p.id, [])
@@ -254,6 +263,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
             tr = pl.clean_polish(tr)
             p.target = restore(tr, values)
         p.flags = (p.flags if adv_translation else []) + problems.get(sid, []) + numeric_flags.get(p.id, [])
+        if swedish_translation and tr is not None:
+            p.flags = p.flags + [f"Check: {m}" for m in swedish.validate(ptext, tr) if m not in problems.get(sid, [])]
         if polish_translation and tr is not None:
             # advisory only: the translation is kept, the reviewer is told what to look at
             p.flags = p.flags + [f"Check: {m}" for m in pl.validate(ptext, tr) if m not in problems.get(sid, [])]
