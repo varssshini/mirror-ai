@@ -1,0 +1,9 @@
+......................
+----------------------------------------------------------------------
+Ran 22 tests in 23.301s
+
+OK
+
+New V10 tests: 3 passed
+Python compile and JS syntax: passed
+V9 byte comparison: it.py, nl.py, translate.py, protect.py, analyze.py unchanged

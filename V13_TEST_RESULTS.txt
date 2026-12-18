@@ -1,0 +1,35 @@
+Mirror AI V13 - test results (2026-12-16)
+
+Command: PYTHONPATH=backend python -m unittest discover tests
+----------------------------------------------------------------------
+Ran 62 tests in 28.502s
+
+OK
+
+62 tests: 38 from V11 (unchanged) + 24 in tests/test_v13.py (Polish rules, watermarks incl. layered scan, super/subscripts, V11-path behaviour, Italian/Dutch guards).
+Not covered: live AI translation, start.bat on Windows.
+
+test_hashes (tests.test_v13.DoNotTouchItalianDutch.test_hashes) ... ok
+test_nl_and_it_prompts_unchanged (tests.test_v13.DoNotTouchItalianDutch.test_nl_and_it_prompts_unchanged) ... ok
+test_prompt_script_rule_only_outside_nl_and_it (tests.test_v13.DoNotTouchItalianDutch.test_prompt_script_rule_only_outside_nl_and_it) ... ok
+test_scripts_not_introduced_for_nl_and_it (tests.test_v13.DoNotTouchItalianDutch.test_scripts_not_introduced_for_nl_and_it) ... ok
+test_longer_polish_translation_never_overlaps (tests.test_v13.Pipeline.test_longer_polish_translation_never_overlaps) ... ok
+test_polish_end_to_end_with_watermark (tests.test_v13.Pipeline.test_polish_end_to_end_with_watermark) ... ok
+test_damaged_layer_replaced_and_tesseract_found (tests.test_v13.PolishOcr.test_damaged_layer_replaced_and_tesseract_found) ... ok
+test_ambiguous_amount_kept_and_flagged (tests.test_v13.Rules.test_ambiguous_amount_kept_and_flagged) ... ok
+test_en_to_pl (tests.test_v13.Rules.test_en_to_pl) ... ok
+test_ocr_and_quotes (tests.test_v13.Rules.test_ocr_and_quotes) ... ok
+test_pl_to_en_numbers_dates (tests.test_v13.Rules.test_pl_to_en_numbers_dates) ... ok
+test_prompts_and_unchanged_limits (tests.test_v13.Rules.test_prompts_and_unchanged_limits) ... ok
+test_validate (tests.test_v13.Rules.test_validate) ... ok
+test_detected_as_tags_only_where_raised_or_lowered (tests.test_v13.Scripts.test_detected_as_tags_only_where_raised_or_lowered) ... ok
+test_end_to_end_pdf_and_docx (tests.test_v13.Scripts.test_end_to_end_pdf_and_docx) ... ok
+V11 behaviour: a translation that adds an ordinal or a spelled number is kept, never swapped back to Polish. ... ok
+test_alpha_image_deleted_not_painted_over (tests.test_v13.Watermarks.test_alpha_image_deleted_not_painted_over) ... ok
+test_clean_document_untouched (tests.test_v13.Watermarks.test_clean_document_untouched) ... ok
+test_diagonal_text (tests.test_v13.Watermarks.test_diagonal_text) ... ok
+test_every_language_except_italian_and_dutch (tests.test_v13.Watermarks.test_every_language_except_italian_and_dutch) ... ok
+MRC-style scan: faint slanted watermark in the paper layer, one dark watermark glyph in the 1-bit text mask, ... ok
+test_scanned_page (tests.test_v13.Watermarks.test_scanned_page) ... ok
+test_shared_form_overlay_all_pages (tests.test_v13.Watermarks.test_shared_form_overlay_all_pages) ... ok
+test_transparent_text (tests.test_v13.Watermarks.test_transparent_text) ... ok

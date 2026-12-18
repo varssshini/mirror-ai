@@ -1,0 +1,17 @@
+test_boundary_rounding (test_dutch.DutchTests.test_boundary_rounding) ... ok
+test_dates (test_dutch.DutchTests.test_dates) ... ok
+test_glossary_and_validation (test_dutch.DutchTests.test_glossary_and_validation) ... ok
+test_numbers (test_dutch.DutchTests.test_numbers) ... ok
+test_overflow (test_dutch.DutchTests.test_overflow) ... ok
+test_protected (test_dutch.DutchTests.test_protected) ... ok
+test_rich_pdf (test_dutch.DutchTests.test_rich_pdf) ... ok
+test_sanitize (test_dutch.DutchTests.test_sanitize) ... ok
+test_editor (test_editor_browser.Browser.test_editor) ... ok
+test_direction_prompt_isolation (test_pipeline.Integration.test_direction_prompt_isolation) ... ok
+test_dutch_pipeline_both_directions (test_pipeline.Integration.test_dutch_pipeline_both_directions) ... ok
+test_scanned_layout_check (test_pipeline.Integration.test_scanned_layout_check) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 18.921s
+
+OK

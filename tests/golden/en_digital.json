@@ -1,0 +1,175 @@
+{
+ "paragraphs": [
+  {
+   "id": "p0-1",
+   "page": 0,
+   "kind": "digital",
+   "bbox": [
+    50.0,
+    134.9,
+    187.7,
+    154.2
+   ],
+   "source": "LEASE AGREEMENT",
+   "target": "HUUROVEREENKOMST",
+   "flags": [
+    "Page 1, p0-1: A translated word exceeds the locked source width. Original text retained in PDF; translated text available in editor for correction."
+   ],
+   "translate": true,
+   "fit": {
+    "box": [
+     50.0,
+     134.9499969482422,
+     187.70399475097656,
+     154.18600463867188
+    ],
+    "kept": true,
+    "layout_deferred": true,
+    "lines": 1,
+    "overflow": true,
+    "scale": 1,
+    "size": 14.0
+   }
+  },
+  {
+   "id": "p0-2",
+   "page": 0,
+   "kind": "digital",
+   "bbox": [
+    50.0,
+    188.2,
+    190.6,
+    203.3
+   ],
+   "source": "The parties agree as follows.",
+   "target": "Partijen komen het volgende overeen.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "baseline": 200.0,
+    "box": [
+     50.0,
+     188.1750030517578,
+     190.61297607421875,
+     217.26999999999998
+    ],
+    "indent": 0.0,
+    "lines": 2,
+    "overflow": true,
+    "scale": 1.0,
+    "size": 11.0,
+    "spacing": 1.22
+   }
+  },
+  {
+   "id": "p0-3",
+   "page": 0,
+   "kind": "digital",
+   "bbox": [
+    50.0,
+    238.2,
+    360.6,
+    253.3
+   ],
+   "source": "The tenant pays a monthly rent of 1,234.56 euro to the landlord.",
+   "target": "De huurder betaalt maandelijks een huur van 1.234,56 euro aan de verhuurder.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "baseline": 250.0,
+    "box": [
+     50.0,
+     238.1750030517578,
+     360.62896728515625,
+     267.27000000000004
+    ],
+    "indent": 0.0,
+    "lines": 2,
+    "overflow": true,
+    "scale": 1.0,
+    "size": 11.0,
+    "spacing": 1.22
+   }
+  },
+  {
+   "id": "p0-4",
+   "page": 0,
+   "kind": "digital",
+   "bbox": [
+    50.0,
+    288.2,
+    411.3,
+    303.3
+   ],
+   "source": "The landlord maintains the premises and remedies defects within 14 days.",
+   "target": "De verhuurder onderhoudt het gehuurde en vergoedt gebreken binnen 14 dagen.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "baseline": 300.0,
+    "box": [
+     50.0,
+     288.17498779296875,
+     411.31695556640625,
+     317.27000000000004
+    ],
+    "indent": 0.0,
+    "lines": 2,
+    "overflow": true,
+    "scale": 1.0,
+    "size": 11.0,
+    "spacing": 1.22
+   }
+  },
+  {
+   "id": "p0-5",
+   "page": 0,
+   "kind": "digital",
+   "bbox": [
+    50.0,
+    338.2,
+    210.8,
+    353.3
+   ],
+   "source": "Article 4.1.2 remains unchanged.",
+   "target": "Artikel 4.1.2 blijft ongewijzigd.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "baseline": 350.0,
+    "box": [
+     50.0,
+     338.17498779296875,
+     210.79795837402344,
+     353.85
+    ],
+    "indent": 0.0,
+    "lines": 1,
+    "overflow": true,
+    "scale": 1.0,
+    "size": 11.0,
+    "spacing": 1.22
+   }
+  }
+ ],
+ "warnings": [
+  "flagged",
+  "layout_review",
+  "layout_review",
+  "overflow"
+ ],
+ "stats": {
+  "pages": 1,
+  "scanned_pages": 0,
+  "paragraphs": 5,
+  "segments": 5,
+  "characters": 206,
+  "flagged": 1,
+  "shrunk": 0,
+  "overflow": 5
+ },
+ "render_md5": "5ef6caa6827b9f963a63cf3d6ff21787",
+ "files": [
+  "translated.pdf"
+ ]
+}

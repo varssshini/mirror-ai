@@ -1,0 +1,148 @@
+{
+ "paragraphs": [
+  {
+   "id": "p0-0",
+   "page": 0,
+   "kind": "scanned",
+   "bbox": [
+    40.3,
+    22.7,
+    212.6,
+    36.1
+   ],
+   "source": "Voorbeeld Vastgoed BV",
+   "target": "Voorbeeld Vastgoed BV",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "kept": true,
+    "lines": 1,
+    "overflow": false,
+    "scale": 1.0,
+    "size": 10.49
+   }
+  },
+  {
+   "id": "p0-1",
+   "page": 0,
+   "kind": "scanned",
+   "bbox": [
+    50.6,
+    132.7,
+    267.1,
+    151.9
+   ],
+   "source": "CONTRATTO DI LOCAZIONE",
+   "target": "LEASE AGREEMENT",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "lines": 1,
+    "overflow": false,
+    "scale": 1.0,
+    "size": 14.98
+   }
+  },
+  {
+   "id": "p0-2",
+   "page": 0,
+   "kind": "scanned",
+   "bbox": [
+    50.9,
+    190.0,
+    250.3,
+    203.4
+   ],
+   "source": "Le parti convengono quanto segue.",
+   "target": "The parties agree as follows.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "lines": 1,
+    "overflow": false,
+    "scale": 1.0,
+    "size": 10.49
+   }
+  },
+  {
+   "id": "p0-3",
+   "page": 0,
+   "kind": "scanned",
+   "bbox": [
+    50.9,
+    237.7,
+    457.2,
+    251.2
+   ],
+   "source": "Il conduttore paga mensilmente un canone di 1.234,56 euro al locatore.",
+   "target": "The tenant pays a monthly rent of 1.234,56 euro to the landlord.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "lines": 1,
+    "overflow": false,
+    "scale": 1.0,
+    "size": 10.49
+   }
+  },
+  {
+   "id": "p0-4",
+   "page": 0,
+   "kind": "scanned",
+   "bbox": [
+    50.9,
+    287.9,
+    438.2,
+    301.3
+   ],
+   "source": "Il locatore provvede alla manutenzione dell'immobile entro 14 giorni.",
+   "target": "The landlord maintains the premises within 14 days.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "lines": 1,
+    "overflow": false,
+    "scale": 1.0,
+    "size": 10.49
+   }
+  },
+  {
+   "id": "p0-5",
+   "page": 0,
+   "kind": "scanned",
+   "bbox": [
+    50.9,
+    337.8,
+    278.4,
+    351.2
+   ],
+   "source": "Il presente articolo 4.1.2 resta invariato.",
+   "target": "This article 4.1.2 remains unchanged.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "lines": 1,
+    "overflow": false,
+    "scale": 1.0,
+    "size": 10.49
+   }
+  }
+ ],
+ "warnings": [
+  "language"
+ ],
+ "stats": {
+  "pages": 1,
+  "scanned_pages": 1,
+  "paragraphs": 6,
+  "segments": 6,
+  "characters": 252,
+  "flagged": 0,
+  "shrunk": 0,
+  "overflow": 0
+ },
+ "render_md5": "a740b22dc148e2ccfc6d220ab11bb80b",
+ "files": [
+  "translated.pdf"
+ ]
+}

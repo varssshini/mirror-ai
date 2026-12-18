@@ -1,0 +1,9 @@
+Mirror AI V14 - test results (2026-12-16)
+Command: PYTHONPATH=backend python -m unittest discover tests
+----------------------------------------------------------------------
+Ran 75 tests in 44.360s
+
+OK
+
+Includes: Dutch/Italian lock tests, Polish HTTP workflow, Polish handwriting, Gemini cost-cap tests.
+Not covered: live AI translation or real Gemini savings, real Dutch/Italian lease PDFs, start.bat on Windows.

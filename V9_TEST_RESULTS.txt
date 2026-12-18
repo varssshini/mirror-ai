@@ -1,0 +1,40 @@
+test_boundary_rounding (test_dutch.DutchTests.test_boundary_rounding) ... ok
+test_dates (test_dutch.DutchTests.test_dates) ... ok
+test_glossary_and_validation (test_dutch.DutchTests.test_glossary_and_validation) ... ok
+test_numbers (test_dutch.DutchTests.test_numbers) ... ok
+test_overflow (test_dutch.DutchTests.test_overflow) ... ok
+test_protected (test_dutch.DutchTests.test_protected) ... ok
+test_rich_pdf (test_dutch.DutchTests.test_rich_pdf) ... ok
+test_sanitize (test_dutch.DutchTests.test_sanitize) ... ok
+test_editor (test_editor_browser.Browser.test_editor) ... ok
+test_direction_prompt_isolation (test_pipeline.Integration.test_direction_prompt_isolation) ... ok
+test_dutch_pipeline_both_directions (test_pipeline.Integration.test_dutch_pipeline_both_directions) ... ok
+test_scanned_layout_check (test_pipeline.Integration.test_scanned_layout_check) ... ok
+test_center_anchor (test_v8_layout.LayoutTests.test_center_anchor) ... ok
+test_no_expansion_across_neighbour (test_v8_layout.LayoutTests.test_no_expansion_across_neighbour) ... ok
+test_non_dutch_uses_legacy_planner (test_v8_layout.LayoutTests.test_non_dutch_uses_legacy_planner) ... ok
+test_original_baseline_and_pitch (test_v8_layout.LayoutTests.test_original_baseline_and_pitch) ... ok
+test_warning_acceptance_keeps_text_and_font (test_v8_layout.LayoutTests.test_warning_acceptance_keeps_text_and_font) ... ok
+test_warning_does_not_allow_page_clipping (test_v8_layout.LayoutTests.test_warning_does_not_allow_page_clipping) ... ok
+test_color_cell (test_v9_regions.Regions.test_color_cell) ... ok
+test_color_clean_preserves_unselected_pixels (test_v9_regions.Regions.test_color_clean_preserves_unselected_pixels) ... ok
+test_defer_oversized_cell (test_v9_regions.Regions.test_defer_oversized_cell) ... ok
+test_gutter_split (test_v9_regions.Regions.test_gutter_split) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 19.169s
+
+OK
+
+Three-page sample audit (manual label substitutions only; not a live translation):
+BASELINE [50, 8, 41]
+OCR 4
+OCR 19
+OCR 34
+PAGE 4 scanned blocks 50 -> 38 cells 25 chars 1804
+PAGE 19 scanned blocks 8 -> 25 cells 7 chars 354
+PAGE 34 scanned blocks 41 -> 55 cells 8 chars 701
+Page 1: region-first OCR, 38 blocks, 25 cell/colour regions, 0 low-confidence groups omitted, 2 protected labels. Review dense/rotated image labels and handwriting.
+Page 2: region-first OCR, 25 blocks, 7 cell/colour regions, 0 low-confidence groups omitted, 2 protected labels. Review dense/rotated image labels and handwriting.
+Page 3: region-first OCR, 55 blocks, 8 cell/colour regions, 0 low-confidence groups omitted, 2 protected labels. Review dense/rotated image labels and handwriting.
+MANUAL LABEL SUBSTITUTION TEST: render failures [] overflow 1

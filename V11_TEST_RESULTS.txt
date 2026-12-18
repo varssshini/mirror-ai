@@ -1,0 +1,45 @@
+test_boundary_rounding (test_dutch.DutchTests.test_boundary_rounding) ... ok
+test_dates (test_dutch.DutchTests.test_dates) ... ok
+test_glossary_and_validation (test_dutch.DutchTests.test_glossary_and_validation) ... ok
+test_numbers (test_dutch.DutchTests.test_numbers) ... ok
+test_overflow (test_dutch.DutchTests.test_overflow) ... ok
+test_protected (test_dutch.DutchTests.test_protected) ... ok
+test_rich_pdf (test_dutch.DutchTests.test_rich_pdf) ... ok
+test_sanitize (test_dutch.DutchTests.test_sanitize) ... ok
+test_editor (test_editor_browser.Browser.test_editor) ... ok
+test_direction_prompt_isolation (test_pipeline.Integration.test_direction_prompt_isolation) ... ok
+test_dutch_pipeline_both_directions (test_pipeline.Integration.test_dutch_pipeline_both_directions) ... ok
+test_scanned_layout_check (test_pipeline.Integration.test_scanned_layout_check) ... ok
+test_form_ink_only_in_signing_zone (test_v10_completeness.Completeness.test_form_ink_only_in_signing_zone) ... ok
+test_numbered_rows (test_v10_completeness.Completeness.test_numbered_rows) ... ok
+test_untranslated_visible_and_company_sentence_not_excluded (test_v10_completeness.Completeness.test_untranslated_visible_and_company_sentence_not_excluded) ... ok
+test_history_save_restart_export (test_v11_http_workflow.RealWorkflow.test_history_save_restart_export) ... ok
+test_compact_history_and_legacy_migration (test_v11_lock_draft.V11.test_compact_history_and_legacy_migration) ... ok
+test_draft_deleted_and_history_survive_reload (test_v11_lock_draft.V11.test_draft_deleted_and_history_survive_reload) ... ok
+test_header_blocks_manual_move (test_v11_lock_draft.V11.test_header_blocks_manual_move) ... ok
+test_header_excluded_and_preserved (test_v11_lock_draft.V11.test_header_excluded_and_preserved) ... ok
+test_no_automatic_shrink (test_v11_lock_draft.V11.test_no_automatic_shrink) ... ok
+test_center_anchor (test_v8_layout.LayoutTests.test_center_anchor) ... ok
+test_no_expansion_across_neighbour (test_v8_layout.LayoutTests.test_no_expansion_across_neighbour) ... ok
+test_non_dutch_uses_legacy_planner (test_v8_layout.LayoutTests.test_non_dutch_uses_legacy_planner) ... ok
+test_original_baseline_and_pitch (test_v8_layout.LayoutTests.test_original_baseline_and_pitch) ... ok
+test_warning_acceptance_keeps_text_and_font (test_v8_layout.LayoutTests.test_warning_acceptance_keeps_text_and_font) ... ok
+test_warning_does_not_allow_page_clipping (test_v8_layout.LayoutTests.test_warning_does_not_allow_page_clipping) ... ok
+test_color_cell (test_v9_regions.Regions.test_color_cell) ... ok
+test_color_clean_preserves_unselected_pixels (test_v9_regions.Regions.test_color_clean_preserves_unselected_pixels) ... ok
+test_defer_oversized_cell (test_v9_regions.Regions.test_defer_oversized_cell) ... ok
+test_gutter_split (test_v9_regions.Regions.test_gutter_split) ... ok
+
+----------------------------------------------------------------------
+Ran 31 tests in 27.838s
+
+OK
+
+UNCHANGED SHA256 backend/app/languages/it.py: d1b2df39e06ccff6219fe21a6da7856ec8f0241c5a92c8f6881bd5381045b2e5
+UNCHANGED SHA256 backend/app/languages/nl.py: dbd627220b0eefc4740666f8dae363948d30eed4dd21819dd4afaefc37eb26fc
+UNCHANGED SHA256 backend/app/languages/__init__.py: 0a544d342e4c9cbbc2ca3c6b2043e1df0feb6c0c76f5f5a87f22ece3ece05f6a
+UNCHANGED SHA256 backend/app/engine/translate.py: acfa61999f9096c2112af28efa3c8d5a10dccaf6f3519b123956be1b3e8fdb1f
+UNCHANGED SHA256 backend/app/engine/protect.py: 17a2016efbaa5896bb6328697e06ee47734c63c739d27b9f5906715e7b546077
+UNCHANGED SHA256 backend/app/engine/analyze.py: 39b2ba9a44b75935b3b04dae538c5baa73cdba9818b19e3636273cf9226bc508
+UNCHANGED SHA256 backend/app/engine/glossary.py: f2408170c1f9c2046cf263679e106243d24d0ff52a2d0c3242c651ec0f5b5f00
+Browser direct loopback navigation blocked; real HTTP workflow passed separately.

@@ -1,0 +1,639 @@
+import { attachDutch } from "./dutch-editor.js";
+// Mirror AI — front end (vanilla JS, no build step)
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const main = $("#main");
+
+const state = {
+  config: null,
+  provider: localStorage.getItem("calque.provider") || "anthropic",
+  pollTimer: null,
+  listTimer: null,
+};
+
+// ------------------------------------------------------------------ utils
+async function api(path, opts = {}) {
+  const res = await fetch(path, opts);
+  let data = null;
+  try { data = await res.json(); } catch { /* non-JSON */ }
+  if (!res.ok) throw new Error((data && data.detail) || `Request failed (${res.status})`);
+  return data;
+}
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const richText = (s) => esc(s).replace(/&lt;(\/?)(b|i)&gt;/g, (_, sl, t) => `<${sl}${t === "b" ? "strong" : "em"}>`);
+const langName = (code) => state.config?.languages.find((l) => l.code === code)?.name || code;
+const provider = (id) => state.config?.providers.find((p) => p.id === id);
+function toast(msg, bad = false) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.toggle("bad", bad);
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 3800);
+}
+function ago(ts) {
+  const s = Date.now() / 1000 - ts;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return new Date(ts * 1000).toLocaleDateString();
+}
+const STATE_LABEL = { done: "Ready", error: "Failed", running: "Working", queued: "Queued" };
+function stopTimers() { clearTimeout(state.pollTimer); clearTimeout(state.listTimer); }
+
+// ------------------------------------------------------------------ router
+function leaveChoice(){
+  return new Promise(resolve=>{
+    const d=document.createElement('dialog');d.className='rich-scope-dialog';
+    d.innerHTML='<form method="dialog"><h3>You have unsaved changes</h3><p>Save your progress before leaving this document?</p><div><button value="save">Save and Continue</button><button value="discard">Continue Without Saving</button><button value="cancel">Cancel</button></div></form>';
+    document.body.append(d);d.returnValue='cancel';d.addEventListener('close',()=>{const result=d.returnValue;d.remove();resolve(result);},{once:true});d.showModal();
+  });
+}
+async function route() {
+  const requested=location.hash||'#/';
+  if(state.activeView?.richEditor && requested!==state.activeHash){
+    const editor=state.activeView.richEditor;
+    if(editor.isBusy()){location.hash=state.activeHash;return;}
+    if(editor.isDirty()){
+      if(state.routePending)return;state.routePending=true;
+      try{const choice=await leaveChoice();
+      if(choice==='save'){if(!await editor.persist()){location.hash=state.activeHash;return;}}
+      else if(choice!=='discard'){location.hash=state.activeHash;return;}
+      }finally{state.routePending=false;}
+    }
+  }
+  if(requested===state.activeHash&&state.activeView)return;
+  state.activeView=null;state.activeHash=requested;
+  stopTimers();
+  if ($("#settings").open) $("#settings").close();
+  if (!state.config) state.config = await api("/api/config");
+  const hash = location.hash || "#/";
+  $$(".navlink").forEach((a) => a.classList.remove("active"));
+  const job = hash.match(/^#\/job\/([\w-]+)/);
+  if (job) return renderJob(job[1]);
+  if (hash.startsWith("#/history")) { $('[data-nav="history"]').classList.add("active"); return renderHistory(); }
+  $('[data-nav="desk"]').classList.add("active");
+  renderDesk();
+}
+window.addEventListener("hashchange", route);
+window.addEventListener("beforeunload",e=>{if(state.activeView?.richEditor?.isDirty()){e.preventDefault();e.returnValue="";}});
+
+// ------------------------------------------------------------------ desk (new translation)
+function renderDesk() {
+  main.replaceChildren($("#tpl-desk").content.cloneNode(true));
+  document.title = "Mirror AI — translate PDFs, keep the layout";
+  const form = $("#job-form");
+  const src = $("#src"), tgt = $("#tgt");
+  for (const l of state.config.languages) {
+    src.add(new Option(l.code === "auto" ? "Detect automatically" : l.name, l.code));
+    if (l.code !== "auto") tgt.add(new Option(l.name, l.code));
+  }
+  src.value = localStorage.getItem("calque.src") || "fr";
+  tgt.value = localStorage.getItem("calque.tgt") || "en";
+  $("[data-max]").textContent = state.config.max_upload_mb;
+  $("#swap").addEventListener("click", () => {
+    if (src.value === "auto") return toast("Pick a source language before swapping.");
+    [src.value, tgt.value] = [tgt.value, src.value];
+    syncGlossaryHint();
+  });
+  const syncGlossaryHint = () => {
+    const box = $("#default-glossary").closest(".check");
+    box.hidden = !(src.value === "fr" && tgt.value === "en");
+  };
+  src.addEventListener("change", syncGlossaryHint);
+  tgt.addEventListener("change", syncGlossaryHint);
+  syncGlossaryHint();
+
+  // outputs memory
+  const savedOuts = JSON.parse(localStorage.getItem("calque.outs") || "null");
+  if (savedOuts) $$('input[name="out"]:not(:disabled)').forEach((c) => (c.checked = savedOuts.includes(c.value)));
+
+  buildEngines();
+
+  // file handling
+  const drop = $("#drop"), input = $("#file");
+  let file = null;
+  const setFile = (f) => {
+    if (f && !/\.pdf$/i.test(f.name) && f.type !== "application/pdf") {
+      toast("That isn't a PDF. Choose a .pdf file.", true);
+      return;
+    }
+    if (f && f.size > state.config.max_upload_mb * 1024 * 1024) {
+      toast(`That file is over ${state.config.max_upload_mb} MB.`, true);
+      return;
+    }
+    file = f || null;
+    drop.classList.toggle("has-file", !!file);
+    $("#drop-title").textContent = file ? file.name : "Drop a PDF here";
+    $("#drop-sub").innerHTML = file ? `${(file.size / 1048576).toFixed(file.size > 1048576 ? 1 : 2)} MB · ready` : `or click to choose a file · up to ${state.config.max_upload_mb} MB`;
+    $("#file-clear").hidden = !file;
+    $("#form-msg").textContent = "";
+  };
+  input.addEventListener("change", () => setFile(input.files[0]));
+  $("#file-clear").addEventListener("click", (e) => { e.preventDefault(); input.value = ""; setFile(null); });
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => setFile(e.dataTransfer.files[0]));
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = $("#form-msg");
+    msg.textContent = "";
+    if (!file) { msg.textContent = "Add a PDF first."; return; }
+    const p = provider(state.provider);
+    if (!p.configured) { msg.textContent = `Add your ${p.label} key first.`; openSettings(p.id); return; }
+    if (src.value === tgt.value) { msg.textContent = "Pick two different languages."; return; }
+    const outs = $$('input[name="out"]:checked').map((c) => c.value);
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("source_lang", src.value);
+    fd.append("target_lang", tgt.value);
+    fd.append("provider", state.provider);
+    fd.append("model", $("#model").value.trim());
+    fd.append("outputs", outs.join(","));
+    fd.append("glossary", $("#glossary").value);
+    if ($("#glossary-file").files[0]) fd.append("glossary_file", $("#glossary-file").files[0]);
+    fd.append("use_default_glossary", $("#default-glossary").checked ? "true" : "false");
+    fd.append("effort", $("#effort").value);
+    localStorage.setItem("calque.src", src.value);
+    localStorage.setItem("calque.tgt", tgt.value);
+    localStorage.setItem("calque.outs", JSON.stringify(outs));
+    const btn = $("#submit");
+    btn.disabled = true;
+    btn.textContent = "Uploading…";
+    try {
+      const job = await api("/api/jobs", { method: "POST", body: fd });
+      location.hash = `#/job/${job.id}`;
+    } catch (err) {
+      msg.textContent = err.message;
+      btn.disabled = false;
+      btn.textContent = "Translate document";
+    }
+  });
+
+  loadRecent();
+}
+
+function buildEngines() {
+  const list = $("#engine-list");
+  if (!list) return;
+  list.replaceChildren();
+  for (const p of state.config.providers) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "engine";
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", String(p.id === state.provider));
+    b.dataset.id = p.id;
+    b.innerHTML = `<b>${esc(p.label)}</b><small>${esc(p.vendor)}</small><i class="dot ${p.configured ? "ready" : ""}" title="${p.configured ? "Ready" : "No key yet"}"></i>`;
+    b.addEventListener("click", () => selectEngine(p.id));
+    list.append(b);
+  }
+  selectEngine(state.provider, true);
+}
+
+async function selectEngine(id, initial = false) {
+  if (!provider(id)) id = "anthropic";
+  state.provider = id;
+  localStorage.setItem("calque.provider", id);
+  $$(".engine").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.id === id)));
+  const p = provider(id);
+  const model = $("#model");
+  model.disabled = id === "none";
+  model.value = id === "none" ? "No AI used" : p.model || "";
+  $("#effort-field").hidden = id !== "anthropic";
+  const note = $("#engine-note");
+  if (id === "none") note.textContent = "Redraws the original text in place. Use it to check that the layout comes back right before you pay for a translation.";
+  else if (!p.configured) note.innerHTML = `No ${esc(p.label)} key on this computer yet. <button type="button" data-open-settings="${id}">Add key</button>`;
+  else note.textContent = `Key ${p.key_masked} is ready.`;
+  note.querySelector("[data-open-settings]")?.addEventListener("click", () => openSettings(id));
+  const dl = $("#model-options");
+  dl.replaceChildren(...p.suggested.map((m) => new Option(m, m)));
+  if (id !== "none" && p.configured) {
+    try {
+      const r = await api(`/api/providers/${id}/models`);
+      if (state.provider !== id) return;
+      dl.replaceChildren(...r.models.map((m) => new Option(m, m)));
+      if (r.error) note.textContent = r.error;
+      if (r.live && model.value && !r.models.includes(model.value)) {
+        const pick = p.suggested.find((m) => r.models.includes(m)) || r.models[0];
+        if (pick) model.value = pick;
+      }
+    } catch { /* suggestions stay */ }
+  }
+}
+
+async function loadRecent() {
+  const ol = $("#recent");
+  if (!ol) return;
+  try {
+    const jobs = await api("/api/jobs");
+    renderLedger(ol, jobs.slice(0, 8), false);
+    if (jobs.some((j) => j.status === "running" || j.status === "queued")) state.listTimer = setTimeout(loadRecent, 2500);
+  } catch (e) { ol.innerHTML = `<li class="empty">${esc(e.message)}</li>`; }
+}
+
+function renderLedger(ol, jobs, wide) {
+  if (!jobs.length) {
+    ol.innerHTML = `<li class="empty">${wide ? "Nothing translated yet. Start on the New translation page." : "Your translations will be listed here."}</li>`;
+    return;
+  }
+  ol.replaceChildren(...jobs.map((j) => {
+    const li = document.createElement("li");
+    const meta = `${langName(j.source_lang) === "Auto-detect" ? "Auto" : langName(j.source_lang)} → ${langName(j.target_lang)} · ${j.pages || "?"} p · ${ago(j.created)}${usedText(j)}`;
+    li.innerHTML = `<a class="entry" href="#/job/${j.id}">
+        <span class="entry-name">${esc(j.filename)}</span>
+        <span class="entry-meta">${esc(meta)}</span>
+        <span class="entry-state ${j.status}">${STATE_LABEL[j.status] || j.status}${j.status === "running" ? ` ${Math.round(j.progress)}%` : ""}</span>
+        ${wide ? `<span class="entry-actions">${j.files?.pdf ? `<button class="icon-btn" data-dl="${j.id}" title="Download PDF" aria-label="Download PDF">⤓</button>` : ""}<button class="icon-btn" data-del="${j.id}" title="Delete" aria-label="Delete ${esc(j.filename)}">✕</button></span>` : ""}
+      </a>`;
+    return li;
+  }));
+  if (wide) {
+    $$("[data-del]", ol).forEach((b) => b.addEventListener("click", async (e) => {
+      e.preventDefault();
+      if (!confirm("Delete this translation and its files?")) return;
+      await api(`/api/jobs/${b.dataset.del}`, { method: "DELETE" });
+      toast("Translation deleted");
+      renderHistory();
+    }));
+    $$("[data-dl]", ol).forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); const j=jobs.find(x=>x.id===b.dataset.dl); if(j&&(j.source_lang==='nl'&&j.target_lang==='en'||j.source_lang==='en'&&j.target_lang==='nl')){location.hash=`#/job/${j.id}`;return;} location.href = `/api/jobs/${b.dataset.dl}/download/pdf`; }));
+  }
+}
+
+// ------------------------------------------------------------------ history
+async function renderHistory() {
+  main.replaceChildren($("#tpl-history").content.cloneNode(true));
+  document.title = "History — Mirror AI";
+  const ol = $("#history-list");
+  const jobs = await api("/api/jobs");
+  renderLedger(ol, jobs, true);
+  if (jobs.some((j) => j.status === "running" || j.status === "queued")) state.listTimer = setTimeout(renderHistory, 3000);
+}
+
+// ------------------------------------------------------------------ job view
+const STAGES = ["analyze", "translate", "clean", "render"];
+
+async function renderJob(id) {
+  main.replaceChildren($("#tpl-job").content.cloneNode(true));
+  const view = { id, job: null, segments: [], page: 0, pages: 1, edits: new Map(), mode: "both", version: 0 };
+  state.activeView=view;
+  setupViewer(view);
+  const tick = async () => {
+    try {
+      const job = await api(`/api/jobs/${id}`);
+      if(state.activeView!==view)return;
+      const wasDone = view.job?.status === "done" && view.job?.updated === job.updated;
+      view.job = job;
+      paintJobHeader(view);
+      paintRun(view);
+      if (job.status === "done" && !wasDone && state.activeView===view) await loadResult(view);
+      if (job.status === "running" || job.status === "queued") state.pollTimer = setTimeout(tick, 900);
+    } catch (e) {
+      main.innerHTML = `<section class="history"><h1 class="page-title">Not found</h1><p>${esc(e.message)}</p><p><a href="#/">Start a new translation</a></p></section>`;
+    }
+  };
+  tick();
+}
+
+function usedText(j) {
+  const u = j.usage;
+  if (!u || u.tokens === undefined) return "";
+  return ` · Used ≈ ₹${u.inr.toFixed(2)} (${u.tokens.toLocaleString("en-IN")} tokens)${u.not_priced ? ", incomplete" : ""}`;
+}
+
+function paintJobHeader(view) {
+  const j = view.job;
+  document.title = `${j.filename} — Mirror AI`;
+  $("#job-name").textContent = j.filename;
+  const p = provider(j.provider);
+  const engine = j.provider === "none" ? "Layout check, no AI" : `${p?.label || j.provider} · ${j.model}`;
+  $("#job-meta").textContent = `${j.source_lang === "auto" ? "Detected language" : langName(j.source_lang)} → ${langName(j.target_lang)} · ${engine}${usedText(j)}`;
+  const dl = $("#downloads");
+  const items = [["pdf", "PDF"], ["docx", "Word"], ["review", "Side-by-side PDF"]].filter(([k]) => j.outputs.includes(k));
+  dl.innerHTML = items.map(([k, label]) => {
+    const ready = j.status === "done" && j.files?.[k];
+    return `<a class="btn-ghost" ${ready ? `href="/api/jobs/${j.id}/download/${k}"` : 'aria-disabled="true"'}>⤓ ${label}</a>`;
+  }).join("") + `<a class="btn-ghost" href="/api/jobs/${j.id}/download/original">Original</a>`;
+}
+
+function paintRun(view) {
+  const j = view.job;
+  const run = $("#run");
+  const active = j.status === "running" || j.status === "queued";
+  run.hidden = j.status === "done";
+  run.classList.toggle("failed", j.status === "error");
+  const idx = j.status === "done" ? 4 : STAGES.indexOf(j.stage);
+  $$("#steps li").forEach((li, i) => {
+    li.classList.toggle("past", i < idx || j.status === "done");
+    li.classList.toggle("now", active && i === idx);
+  });
+  $("#meter-fill").style.width = `${j.status === "error" ? 100 : j.progress}%`;
+  $("#meter").setAttribute("aria-valuenow", String(Math.round(j.progress)));
+  $("#meter-fill").style.background = j.status === "error" ? "var(--danger)" : "";
+  $("#run-msg").textContent = j.status === "error" ? `${j.error || "Something went wrong."}` : j.message;
+}
+
+async function loadResult(view) {
+  const j = view.job;
+  // notices + stats
+  const s = j.stats || {};
+  const notices = $("#notices");
+  const parts = [];
+  for (const w of j.warnings || []) parts.push(`<div class="notice">${esc(w.message)}${w.type === "flagged" ? " Turn on <b>Needs a look only</b> to find them." : ""}</div>`);
+  parts.push(`<p class="stats"><span><b>${s.pages ?? "–"}</b> pages${s.scanned_pages ? ` (${s.scanned_pages} scanned)` : ""}</span><span><b>${s.segments ?? "–"}</b> text segments</span><span><b>${(s.characters ?? 0).toLocaleString()}</b> characters</span><span><b>${s.shrunk ?? 0}</b> set slightly smaller to fit</span><span>done in <b>${s.seconds ?? "–"} s</b></span>${j.edited ? `<span><b>${j.edited}</b> edited by you</span>` : ""}</p>`);
+  if (j.log_dir) parts.push(`<p class="stats">AI request and response log: <code>${esc(j.log_dir)}</code></p>`);
+  notices.innerHTML = parts.join("");
+  try {
+    view.segments = await api(`/api/jobs/${j.id}/segments`);
+  } catch { view.segments = []; }
+  if (view.segments.some(s=>s.dutch)) {
+    try{view.draft=await api(`/api/jobs/${j.id}/draft`);}catch(e){notices.insertAdjacentHTML('beforeend',`<div class="notice">Saved progress could not be loaded. Reload before editing: ${esc(e.message)}</div>`);return;}
+    if(state.activeView!==view)return;
+    attachDutch(view, {$,$$,esc,api,toast,showPage,richText});
+  }
+  view.pages = s.pages || j.pages || 1;
+  view.version = j.updated;
+  view.edits.clear();
+  if(view.richEditor) view.richEditor.counts(); else updateEditCount(view);
+  $("#proof").hidden = false;
+  showPage(view, Math.min(view.page, view.pages - 1));
+}
+
+// ---- undo / redo of edited fields
+const currentText = (view, s) => (view.edits.has(s.id) ? view.edits.get(s.id) : s.target ?? "");
+
+function remember(view, s, after) {
+  const before = currentText(view, s);
+  const last = view.undo.at(-1);
+  if (last && last.id === s.id && Date.now() - last.at < 1000 && !view.redo.length) Object.assign(last, { after, at: Date.now() });
+  else view.undo.push({ id: s.id, before, after, at: Date.now() });
+  view.redo = [];
+  historyButtons(view);
+}
+
+function historyButtons(view) {
+  $("#undo").disabled = !view.undo.length;
+  $("#redo").disabled = !view.redo.length;
+}
+
+function step(view, from, to, key) {
+  const h = from.pop();
+  const s = h && view.segments.find((x) => x.id === h.id);
+  if (!s) return;
+  h.at = 0;
+  to.push(h);
+  if (h[key] === (s.target ?? "")) view.edits.delete(s.id); else view.edits.set(s.id, h[key]);
+  if (s.page !== view.page) showPage(view, s.page); else paintSegments(view);
+  updateEditCount(view);
+  historyButtons(view);
+  $(`#seg-list [data-id="${s.id}"] textarea`)?.focus();
+}
+const undo = (view) => step(view, view.undo, view.redo, "before");
+const redo = (view) => step(view, view.redo, view.undo, "after");
+
+// ---- zoom, full screen, synced scrolling
+function setupZoom(view) {
+  let zoom = 1;
+  const light = $("#light");
+  const frames = $$(".sheet-scroll", light);
+  const set = (z) => {
+    zoom = Math.min(4, Math.max(0.5, z));
+    $$(".sheet-frame", light).forEach((f) => (f.style.width = `${zoom * 100}%`));
+  };
+  $("#zoom-in").addEventListener("click", () => set(zoom * 1.25));
+  $("#zoom-out").addEventListener("click", () => set(zoom / 1.25));
+  $("#zoom-fit").addEventListener("click", () => set(1));
+  $("#full").addEventListener("click", () => {
+    const on = $("#proof").classList.toggle("full");
+    $("#full").textContent = on ? "Exit full screen" : "Full screen";
+  });
+  $("#hide-text").addEventListener("click", () => {
+    const off = $("#proof").classList.toggle("no-text");
+    $("#hide-text").textContent = view.richEditor ? (off ? "Show comparison" : "Hide comparison") : (off ? "Show text panel" : "Hide text panel");
+  });
+  light.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    set(e.deltaY < 0 ? zoom * 1.1 : zoom / 1.1);
+  }, { passive: false });
+  for (const box of frames) {
+    box.addEventListener("scroll", () => {
+      for (const other of frames) {
+        if (other === box) continue;
+        if (Math.abs(other.scrollTop - box.scrollTop) > 1) other.scrollTop = box.scrollTop;
+        if (Math.abs(other.scrollLeft - box.scrollLeft) > 1) other.scrollLeft = box.scrollLeft;
+      }
+    });
+    box.addEventListener("pointerdown", (e) => {  // drag to move a zoomed page
+      if (e.target.closest(".box") || e.pointerType !== "mouse") return;
+      e.preventDefault();
+      const x = e.clientX + box.scrollLeft, y = e.clientY + box.scrollTop;
+      const move = (m) => { box.scrollLeft = x - m.clientX; box.scrollTop = y - m.clientY; };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", () => window.removeEventListener("pointermove", move), { once: true });
+    });
+  }
+}
+
+function setupViewer(view) {
+  view.undo = [];
+  view.redo = [];
+  setupZoom(view);
+  $("#undo").addEventListener("click", () => undo(view));
+  $("#redo").addEventListener("click", () => redo(view));
+  $("#prev").addEventListener("click", () => showPage(view, view.page - 1));
+  $("#next").addEventListener("click", () => showPage(view, view.page + 1));
+  if (state.keys) document.removeEventListener("keydown", state.keys);
+  document.addEventListener("keydown", state.keys = (e) => {
+    if (!document.body.contains($("#light"))) return;
+    if (view.richEditor && (e.ctrlKey || e.metaKey) && ["z","y"].includes(e.key.toLowerCase())) return;
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "y")) {
+      e.preventDefault();
+      return k === "y" || e.shiftKey ? redo(view) : undo(view);
+    }
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+    if (e.key === "ArrowRight") showPage(view, view.page + 1);
+    if (e.key === "ArrowLeft") showPage(view, view.page - 1);
+  });
+  $$(".view-modes .chip[data-view]").forEach((c) => c.addEventListener("click", () => {
+    view.mode = c.dataset.view;
+    $$(".view-modes .chip[data-view]").forEach((x) => x.classList.toggle("on", x === c));
+    applyMode(view);
+  }));
+  $("#show-boxes").addEventListener("change", (e) => $("#light").classList.toggle("show-boxes", e.target.checked));
+  $("#flagged-only").addEventListener("change", () => paintSegments(view));
+  $("#save-edits").addEventListener("click", () => saveEdits(view));
+}
+
+function applyMode(view) {
+  const light = $("#light");
+  light.classList.toggle("single", view.mode !== "both");
+  $$(".sheet-view", light).forEach((f) => (f.hidden = view.mode !== "both" && f.dataset.kind !== view.mode));
+}
+
+function showPage(view, n) {
+  view.richEditor?.finish();
+  if (n < 0 || n >= view.pages) return;
+  view.page = n;
+  $("#page-label").textContent = `Page ${n + 1} of ${view.pages}`;
+  $("#prev").disabled = n === 0;
+  $("#next").disabled = n === view.pages - 1;
+  const w = 2400;  // sharp enough when zoomed
+  for (const fig of $$(".sheet-view")) {
+    const img = $("img", fig);
+    img.classList.add("loading");
+    img.onload = () => img.classList.remove("loading");
+    const kind = view.richEditor && fig.dataset.kind === "translated" ? "editor" : fig.dataset.kind;
+    img.src = `/api/jobs/${view.job.id}/pages/${kind}/${n}.jpg?w=${w}&v=${view.version}`;
+    paintBoxes(view, $(".boxes", fig));
+  }
+  applyMode(view);
+  if(view.richEditor) view.richEditor.paint(); else paintSegments(view);
+}
+
+function paintBoxes(view, layer) {
+  if(view.richEditor && layer.closest(".sheet-view").dataset.kind === "translated") return;
+  const segs = view.segments.filter((s) => s.page === view.page);
+  layer.replaceChildren(...segs.map((s) => {
+    const [pw, ph] = s.page_size;
+    const [x0, y0, x1, y1] = s.bbox;
+    const d = document.createElement("div");
+    d.className = "box" + (s.flags?.length ? " flag" : "") + (s.edited ? " edited" : "");
+    d.dataset.id = s.id;
+    Object.assign(d.style, { left: `${(x0 / pw) * 100}%`, top: `${(y0 / ph) * 100}%`, width: `${((x1 - x0) / pw) * 100}%`, height: `${((y1 - y0) / ph) * 100}%` });
+    d.title = s.flags?.length ? s.flags.join("; ") : "";
+    d.addEventListener("mouseenter", () => hot(s.id, true));
+    d.addEventListener("mouseleave", () => hot(s.id, false));
+    d.addEventListener("click", () => {
+      if(view.richEditor){view.richEditor.select(s);return;}
+      const li = $(`.seg[data-id="${s.id}"]`);
+      if (li) { li.scrollIntoView({ block: "center", behavior: "smooth" }); $("textarea", li)?.focus({ preventScroll: true }); }
+    });
+    return d;
+  }));
+}
+
+function hot(id, on) {
+  $$(`[data-id="${CSS.escape(id)}"]`).forEach((el) => el.classList.toggle("hot", on));
+}
+
+function paintSegments(view) {
+  const list = $("#seg-list");
+  if (!list) return;
+  const flaggedOnly = $("#flagged-only").checked;
+  let segs = view.segments.filter((s) => (flaggedOnly ? s.flags?.length : s.page === view.page));
+  if (!segs.length) {
+    list.innerHTML = `<li class="seg-empty">${flaggedOnly ? "Nothing needs a look. Every segment came back complete." : "No text on this page."}</li>`;
+    return;
+  }
+  list.replaceChildren(...segs.map((s) => {
+    const li = document.createElement("li");
+    li.className = "seg";
+    li.dataset.id = s.id;
+    const tags = [];
+    if (flaggedOnly) tags.push(`<span class="tag">Page ${s.page + 1}</span>`);
+    if (s.cell) tags.push('<span class="tag">Table cell</span>');
+    if (s.flags?.length) tags.push(...s.flags.map((f) => `<span class="tag warn">${esc(f)}</span>`));
+    if (s.fit?.scale && s.fit.scale < 0.9) tags.push(`<span class="tag">Set at ${Math.round(s.fit.scale * 100)}% size</span>`);
+    if (s.edited) tags.push('<span class="tag ok">Edited</span>');
+    const value = view.edits.has(s.id) ? view.edits.get(s.id) : s.target ?? "";
+    li.innerHTML = `<p class="seg-src">${richText(s.source)}</p>
+      ${s.translate ? `<textarea rows="${Math.min(8, Math.max(2, Math.ceil((value.length || 1) / 42)))}" aria-label="Translation of segment ${esc(s.id)}">${esc(value)}</textarea>`
+        : '<p class="seg-fixed">Kept as is (numbers, blanks or symbols only)</p>'}
+      ${tags.length ? `<div class="seg-tags">${tags.join("")}</div>` : ""}`;
+    li.classList.toggle("changed", view.edits.has(s.id));
+    li.addEventListener("mouseenter", () => hot(s.id, true));
+    li.addEventListener("mouseleave", () => hot(s.id, false));
+    const ta = $("textarea", li);
+    ta?.addEventListener("input", () => {
+      remember(view, s, ta.value);
+      if (ta.value === (s.target ?? "")) view.edits.delete(s.id); else view.edits.set(s.id, ta.value);
+      li.classList.toggle("changed", view.edits.has(s.id));
+      updateEditCount(view);
+    });
+    return li;
+  }));
+}
+
+function updateEditCount(view) {
+  const n = view.edits.size;
+  $("#edit-count").textContent = n ? `${n} unsaved change${n > 1 ? "s" : ""}` : "No changes";
+  $("#save-edits").disabled = !n;
+}
+
+async function saveEdits(view) {
+  const edits = [...view.edits].map(([id, target]) => ({ id, target }));
+  const btn = $("#save-edits");
+  btn.disabled = true;
+  btn.textContent = "Applying…";
+  try {
+    await api(`/api/jobs/${view.job.id}/segments`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ edits }) });
+    toast(`Applying ${edits.length} change${edits.length > 1 ? "s" : ""} to the PDF and Word files…`);
+    const wait = async () => {
+      const job = await api(`/api/jobs/${view.job.id}`);
+      view.job = job;
+      paintJobHeader(view);
+      if (job.status === "running") return setTimeout(wait, 700);
+      btn.textContent = "Apply changes";
+      if (job.status === "error") { toast(job.error || "Could not apply the changes.", true); return; }
+      toast("Changes applied");
+      await loadResult(view);
+    };
+    wait();
+  } catch (e) {
+    toast(e.message, true);
+    btn.textContent = "Apply changes";
+    updateEditCount(view);
+  }
+}
+
+// ------------------------------------------------------------------ settings
+function openSettings(focusId) {
+  const dlg = $("#settings");
+  const wrap = $("#provider-forms");
+  wrap.replaceChildren(...state.config.providers.filter((p) => p.id !== "none").map((p) => {
+    const f = document.createElement("form");
+    f.className = "prov";
+    f.dataset.id = p.id;
+    f.innerHTML = `
+      <div class="prov-head"><h3>${esc(p.label)} <small>${esc(p.vendor)}</small></h3>
+        <span class="prov-state ${p.configured ? "ok" : ""}">${p.configured ? (p.key_masked ? `Key ${esc(p.key_masked)}` : "Ready") : "Not set up"}</span></div>
+      <div class="row">
+        ${p.has_base_url ? `<div class="field"><label for="url-${p.id}">Base URL</label><input id="url-${p.id}" name="base_url" type="url" placeholder="http://localhost:11434/v1" value="${esc(p.base_url)}" /></div>` : ""}
+        <div class="field"><label for="key-${p.id}">API key</label><input id="key-${p.id}" name="api_key" type="password" autocomplete="off" spellcheck="false" placeholder="${p.configured && p.key_masked ? "Paste a new key to replace" : esc(p.key_hint)}" /></div>
+        <div class="field"><label for="model-${p.id}">Default model</label><input id="model-${p.id}" name="model" value="${esc(p.model)}" spellcheck="false" /></div>
+        <button class="btn-primary small" type="submit">Save</button>
+      </div>
+      <div class="row" style="justify-content:space-between">
+        ${p.key_url ? `<a class="prov-link" href="${esc(p.key_url)}" target="_blank" rel="noopener">Where do I get a key?</a>` : "<span></span>"}
+        ${p.configured && p.key_masked ? `<button type="button" class="btn-plain prov-link" data-remove>Remove key</button>` : ""}
+      </div>`;
+    const save = async (body) => {
+      try {
+        const updated = await api(`/api/providers/${p.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        Object.assign(p, updated);
+        toast(updated.configured ? `${p.label} is ready` : `${p.label} settings saved`);
+        openSettings(p.id);
+        buildEngines();
+      } catch (e) { toast(e.message, true); }
+    };
+    f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fd = new FormData(f);
+      const body = { model: fd.get("model") };
+      if (fd.get("api_key")) body.api_key = fd.get("api_key");
+      if (p.has_base_url) body.base_url = fd.get("base_url");
+      save(body);
+    });
+    $("[data-remove]", f)?.addEventListener("click", () => { if (confirm(`Remove the ${p.label} key from this computer?`)) save({ api_key: "" }); });
+    return f;
+  }));
+  if (!dlg.open) dlg.showModal();
+  if (focusId) $(`#key-${focusId}`)?.focus();
+}
+$("#open-settings").addEventListener("click", () => openSettings());
+
+Object.keys(localStorage).filter((k) => k.startsWith("calque.model.")).forEach((k) => localStorage.removeItem(k));
+route().catch((e) => { main.innerHTML = `<section class="history"><h1 class="page-title">Can't reach the server</h1><p>${esc(e.message)}</p><p>Start it with <code>start.bat</code> and reload this page.</p></section>`; });

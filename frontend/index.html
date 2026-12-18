@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mirror AI — translate PDFs, keep the layout</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 5h8v22H2V9z' fill='%231C2B24'/%3E%3Cpath d='M26 5h-8v22h12V9z' fill='%23E4572E'/%3E%3Cpath d='M16 2v28' stroke='%231C2B24' stroke-width='1.4' stroke-dasharray='2 2'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="Mirror AI home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M6 5h8v22H2V9z" fill="#1C2B24"/>
+        <path d="M26 5h-8v22h12V9z" fill="#E4572E"/>
+        <path d="M5 14h6M5 18h7M5 22h5" stroke="#D9E2D0" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M27 14h-6M27 18h-7M27 22h-5" stroke="#FFF6EC" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M16 2v28" stroke="#1C2B24" stroke-width="1.2" stroke-dasharray="2 2" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-name">Mirror AI</span>
+    </a>
+    <nav class="topnav">
+      <a href="#/" class="navlink" data-nav="desk">New translation</a>
+      <a href="#/history" class="navlink" data-nav="history">History</a>
+      <button class="navlink btn-plain" id="open-settings" type="button">AI keys</button>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1"></main>
+
+  <!-- settings dialog -->
+  <dialog id="settings" class="sheet" aria-labelledby="settings-title">
+    <form method="dialog" class="sheet-head">
+      <h2 id="settings-title">AI keys</h2>
+      <button class="icon-btn" value="close" aria-label="Close">✕</button>
+    </form>
+    <p class="sheet-intro">Keys are stored in the <code>.env</code> file on this computer and never shown again in full. Add one key to start translating; the layout check works without any key.</p>
+    <div id="provider-forms"></div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <template id="tpl-desk">
+    <section class="desk">
+      <div class="desk-main">
+        <h1 class="headline">Your document, mirrored in another&nbsp;language.</h1>
+        <p class="lede">Upload a searchable PDF and get it back translated, with every paragraph, table, blank and signature line in the same place. Download it as PDF or Word.</p>
+
+        <form id="job-form" class="job-form" novalidate>
+          <label class="drop" id="drop" for="file">
+            <input type="file" id="file" name="file" accept="application/pdf,.pdf" />
+            <span class="drop-sheets" aria-hidden="true"><i class="sheet-a"></i><i class="sheet-b"></i></span>
+            <span class="drop-text">
+              <strong id="drop-title">Drop a PDF here</strong>
+              <span id="drop-sub">or click to choose a file · up to <span data-max>100</span> MB</span>
+            </span>
+            <button type="button" class="file-clear" id="file-clear" hidden aria-label="Remove file">Remove</button>
+          </label>
+
+          <div class="row langs">
+            <div class="field">
+              <label for="src">From</label>
+              <select id="src" name="source_lang"></select>
+            </div>
+            <button type="button" class="swap" id="swap" aria-label="Swap languages" title="Swap languages">⇄</button>
+            <div class="field">
+              <label for="tgt">To</label>
+              <select id="tgt" name="target_lang"></select>
+            </div>
+          </div>
+
+          <fieldset class="engines">
+            <legend>Translate with</legend>
+            <div class="engine-list" id="engine-list" role="radiogroup"></div>
+            <div class="row engine-detail">
+              <div class="field grow">
+                <label for="model">Model</label>
+                <input id="model" name="model" list="model-options" autocomplete="off" spellcheck="false" />
+                <datalist id="model-options"></datalist>
+              </div>
+              <div class="field" id="effort-field">
+                <label for="effort">Care</label>
+                <select id="effort" name="effort">
+                  <option value="low">Fast</option>
+                  <option value="medium" selected>Balanced</option>
+                  <option value="high">Thorough</option>
+                </select>
+              </div>
+            </div>
+            <p class="engine-note" id="engine-note"></p>
+          </fieldset>
+
+          <fieldset class="outputs">
+            <legend>You'll get</legend>
+            <label class="check"><input type="checkbox" name="out" value="pdf" checked disabled /> <span>PDF, same layout</span></label>
+            <label class="check"><input type="checkbox" name="out" value="docx" checked /> <span>Word document, same layout</span></label>
+            <label class="check"><input type="checkbox" name="out" value="review" checked /> <span>Side-by-side PDF for review</span></label>
+          </fieldset>
+
+          <details class="more">
+            <summary>Terminology</summary>
+            <div class="more-body">
+              <label class="check"><input type="checkbox" id="default-glossary" checked /> <span>Use the built-in French → English lease terms (bailleur → Lessor, preneur → Lessee, dépôt de garantie → security deposit…)</span></label>
+              <label for="glossary-file" class="sub-label">Upload a word list (.docx, .xlsx, .csv, .txt): source word, then the word to use</label>
+              <input type="file" id="glossary-file" accept=".docx,.xlsx,.csv,.tsv,.txt" />
+              <label for="glossary" class="sub-label">Your own terms, one per line: <code>source = translation</code></label>
+              <textarea id="glossary" rows="4" placeholder="état des lieux = check-in inventory&#10;locataire = Tenant"></textarea>
+            </div>
+          </details>
+
+          <div class="submit-row">
+            <button class="btn-primary" id="submit" type="submit">Translate document</button>
+            <p class="form-msg" id="form-msg" role="alert"></p>
+          </div>
+        </form>
+      </div>
+
+      <aside class="desk-side">
+        <h2 class="side-title">Recent</h2>
+        <ol class="ledger" id="recent"></ol>
+      </aside>
+    </section>
+  </template>
+
+  <template id="tpl-history">
+    <section class="history">
+      <h1 class="page-title">History</h1>
+      <ol class="ledger ledger-wide" id="history-list"></ol>
+    </section>
+  </template>
+
+  <template id="tpl-job">
+    <section class="job">
+      <div class="job-bar">
+        <div class="job-id">
+          <h1 class="job-name" id="job-name"></h1>
+          <p class="job-meta" id="job-meta"></p>
+        </div>
+        <div class="downloads" id="downloads"></div>
+      </div>
+
+      <div class="run" id="run">
+        <ol class="steps" id="steps">
+          <li data-stage="analyze"><span>1</span>Read layout</li>
+          <li data-stage="translate"><span>2</span>Translate</li>
+          <li data-stage="clean"><span>3</span>Lift original text</li>
+          <li data-stage="render"><span>4</span>Set type</li>
+        </ol>
+        <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="meter"><i id="meter-fill"></i></div>
+        <p class="run-msg" id="run-msg"></p>
+      </div>
+
+      <div class="notices" id="notices"></div>
+
+      <div class="proof" id="proof" hidden>
+        <div class="viewer">
+          <div class="viewer-tools">
+            <div class="pager">
+              <button class="icon-btn" id="prev" aria-label="Previous page">‹</button>
+              <span id="page-label">Page 1 of 1</span>
+              <button class="icon-btn" id="next" aria-label="Next page">›</button>
+            </div>
+            <div class="view-modes" role="group" aria-label="View">
+              <button class="chip on" data-view="both" type="button">Side by side</button>
+              <button class="chip" data-view="translated" type="button">Translation</button>
+              <button class="chip" data-view="original" type="button">Original</button>
+            </div>
+            <label class="check small"><input type="checkbox" id="show-boxes" /> <span>Show text boxes</span></label>
+            <div class="view-modes" role="group" aria-label="Zoom">
+              <button class="chip" id="zoom-out" type="button" aria-label="Zoom out">−</button>
+              <button class="chip" id="zoom-fit" type="button">Fit width</button>
+              <button class="chip" id="zoom-in" type="button" aria-label="Zoom in">+</button>
+              <button class="chip" id="full" type="button">Full screen</button>
+              <button class="chip" id="hide-text" type="button">Hide text panel</button>
+            </div>
+          </div>
+          <div class="table-light" id="light">
+            <figure class="sheet-view" data-kind="original">
+              <figcaption>Original</figcaption>
+              <div class="sheet-scroll"><div class="sheet-frame"><img alt="Original page" /><div class="boxes"></div></div></div>
+            </figure>
+            <figure class="sheet-view" data-kind="translated">
+              <figcaption>Translation</figcaption>
+              <div class="sheet-scroll"><div class="sheet-frame"><img alt="Translated page" /><div class="boxes"></div></div></div>
+            </figure>
+          </div>
+        </div>
+
+        <aside class="segments">
+          <div class="seg-head">
+            <h2>Text on this page</h2>
+            <label class="check small"><input type="checkbox" id="flagged-only" /> <span>Needs a look only</span></label>
+          </div>
+          <ol class="seg-list" id="seg-list"></ol>
+          <div class="seg-save">
+            <span id="edit-count">No changes</span>
+            <button class="chip" id="undo" type="button" title="Ctrl+Z" disabled>Undo</button>
+            <button class="chip" id="redo" type="button" title="Ctrl+Y" disabled>Redo</button>
+            <button class="btn-primary small" id="save-edits" disabled>Apply changes</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </template>
+
+  <script src="/app.js" type="module"></script>
+  <script src="/budget.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+V11 correction round - tests that could run in the build sandbox (Linux, no PyMuPDF, no network)
+Date: 2026-12-16
+
+== tests/test_v11_handwriting.py (synthetic scans, numpy/OpenCV) ==
+test_all_ink_colours_removed_print_kept (tests.test_v11_handwriting.HandwritingTests.test_all_ink_colours_removed_print_kept) ... ok
+test_garbage_ocr_of_initials_is_identified (tests.test_v11_handwriting.HandwritingTests.test_garbage_ocr_of_initials_is_identified) ... ok
+test_protected_letterhead_untouched (tests.test_v11_handwriting.HandwritingTests.test_protected_letterhead_untouched) ... ok
+test_skeleton_fallback_matches (tests.test_v11_handwriting.HandwritingTests.test_skeleton_fallback_matches) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 3.302s
+
+OK
+
+== tests/test_v11_image_text.py (real Tesseract, English pack) ==
+test_clean_picture_erases_only_words (tests.test_v11_image_text.ImageText.test_clean_picture_erases_only_words) ... ok
+test_ocr_lines_and_grouping (tests.test_v11_image_text.ImageText.test_ocr_lines_and_grouping) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.550s
+
+OK
+
+== tests/test_editor_browser.py (real Chromium) ==
+test_editor (tests.test_editor_browser.Browser.test_editor) ... ok
+test_saved_deleted_block_survives_reopen_and_restores (tests.test_editor_browser.Browser.test_saved_deleted_block_survives_reopen_and_restores)
+Reopen from a saved draft: the deleted block is hidden, listed, and restores with its old content and box. ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 4.615s
+
+OK
+
+== byte-identical to the uploaded V11 (Italian / translation / prompts / batching / retry) ==
+identical  backend/app/languages/it.py
+identical  backend/app/languages/nl.py
+identical  backend/app/languages/__init__.py
+identical  backend/app/engine/translate.py
+identical  backend/app/engine/protect.py
+identical  backend/app/engine/analyze.py
+identical  backend/app/engine/glossary.py
+identical  backend/app/engine/typeset.py
+identical  backend/app/engine/rich_editor.py
+identical  backend/app/engine/editor_draft.py

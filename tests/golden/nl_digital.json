@@ -1,0 +1,171 @@
+{
+ "paragraphs": [
+  {
+   "id": "p0-1",
+   "page": 0,
+   "kind": "digital",
+   "bbox": [
+    50.0,
+    134.9,
+    208.7,
+    154.2
+   ],
+   "source": "HUUROVEREENKOMST",
+   "target": "LEASE AGREEMENT",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "baseline": 150.0,
+    "box": [
+     50.0,
+     134.9499969482422,
+     208.67599487304688,
+     154.9
+    ],
+    "indent": 0.0,
+    "lines": 1,
+    "overflow": true,
+    "scale": 1.0,
+    "size": 14.0,
+    "spacing": 1.22
+   }
+  },
+  {
+   "id": "p0-2",
+   "page": 0,
+   "kind": "digital",
+   "bbox": [
+    50.0,
+    188.2,
+    235.3,
+    203.3
+   ],
+   "source": "Partijen komen het volgende overeen.",
+   "target": "The parties agree as follows.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "baseline": 200.0,
+    "box": [
+     50.0,
+     188.1750030517578,
+     235.26194763183594,
+     203.85
+    ],
+    "indent": 0.0,
+    "lines": 1,
+    "overflow": true,
+    "scale": 1.0,
+    "size": 11.0,
+    "spacing": 1.22
+   }
+  },
+  {
+   "id": "p0-3",
+   "page": 0,
+   "kind": "digital",
+   "bbox": [
+    50.0,
+    238.2,
+    436.4,
+    253.3
+   ],
+   "source": "De huurder betaalt maandelijks een huur van 1.234,56 euro aan de verhuurder.",
+   "target": "The tenant pays a monthly rent of 1,234.56 euro to the landlord.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "baseline": 250.0,
+    "box": [
+     50.0,
+     238.1750030517578,
+     436.4299621582031,
+     253.85
+    ],
+    "indent": 0.0,
+    "lines": 1,
+    "overflow": true,
+    "scale": 1.0,
+    "size": 11.0,
+    "spacing": 1.22
+   }
+  },
+  {
+   "id": "p0-4",
+   "page": 0,
+   "kind": "digital",
+   "bbox": [
+    50.0,
+    288.2,
+    445.0,
+    303.3
+   ],
+   "source": "De verhuurder onderhoudt het gehuurde en vergoedt gebreken binnen 14 dagen.",
+   "target": "The landlord maintains the premises and remedies defects within 14 days.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "baseline": 300.0,
+    "box": [
+     50.0,
+     288.17498779296875,
+     445.02093505859375,
+     303.85
+    ],
+    "indent": 0.0,
+    "lines": 1,
+    "overflow": true,
+    "scale": 1.0,
+    "size": 11.0,
+    "spacing": 1.22
+   }
+  },
+  {
+   "id": "p0-5",
+   "page": 0,
+   "kind": "digital",
+   "bbox": [
+    50.0,
+    338.2,
+    194.3,
+    353.3
+   ],
+   "source": "Artikel 4.1.2 blijft ongewijzigd.",
+   "target": "Article 4.1.2 remains unchanged.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "baseline": 350.0,
+    "box": [
+     50.0,
+     338.17498779296875,
+     194.27597045898438,
+     367.27000000000004
+    ],
+    "indent": 0.0,
+    "lines": 2,
+    "overflow": true,
+    "scale": 1.0,
+    "size": 11.0,
+    "spacing": 1.22
+   }
+  }
+ ],
+ "warnings": [
+  "overflow"
+ ],
+ "stats": {
+  "pages": 1,
+  "scanned_pages": 0,
+  "paragraphs": 5,
+  "segments": 5,
+  "characters": 230,
+  "flagged": 0,
+  "shrunk": 0,
+  "overflow": 5
+ },
+ "render_md5": "b510ae97c772b9787cb37fd2c6426f64",
+ "files": [
+  "translated.pdf"
+ ]
+}

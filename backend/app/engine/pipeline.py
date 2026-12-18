@@ -1,0 +1,316 @@
+"""Glue: analyse -> clean -> protect -> translate -> typeset -> export."""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+from typing import Callable, Optional
+
+import pymupdf
+
+from .analyze import analyze
+from .clean import make_clean
+from .docx_export import export_docx
+from .model import DocModel
+from .protect import needs_translation, protect, restore
+from .. import languages
+from .translate import DEFAULT_GLOSSARY, Settings, translate_segments
+from .typeset import render_pdf, render_review
+
+ProgressFn = Callable[[str, float, str], None]  # stage, percent (0-100), message
+
+
+def parse_glossary(text: str) -> dict[str, str]:
+    """One entry per line: 'source = target' (also accepts '=>', ';', tab or ',')."""
+    out = {}
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        for sep in ("=>", "=", "\t", ";", ","):
+            if sep in line:
+                a, b = line.split(sep, 1)
+                if a.strip() and b.strip():
+                    out[a.strip()] = b.strip()
+                break
+    return out
+
+
+def save_model(model: DocModel, path: Path) -> None:
+    path.write_text(json.dumps(model.to_json(), ensure_ascii=False), encoding="utf-8")
+
+
+def load_model(path: Path) -> DocModel:
+    return DocModel.from_json(json.loads(path.read_text(encoding="utf-8")))
+
+
+def render_outputs(job_dir: Path, model: DocModel, outputs: list[str], title: str,
+                   progress: Optional[ProgressFn] = None) -> dict:
+    out_dir = job_dir / "out"
+    out_dir.mkdir(exist_ok=True)
+    clean = str(job_dir / "clean.pdf")
+    files = {}
+    if progress:
+        progress("render", 90, "Typesetting the translated PDF")
+    pdf_path = out_dir / "translated.pdf"
+    render_pdf(model, clean, str(pdf_path))
+    files["pdf"] = pdf_path.name
+    if "review" in outputs:
+        if progress:
+            progress("render", 94, "Building the side-by-side review PDF")
+        render_review(str(_source(job_dir)), str(pdf_path), str(out_dir / "review.pdf"))
+        files["review"] = "review.pdf"
+    if "docx" in outputs:
+        if progress:
+            progress("render", 97, "Building the Word document")
+        export_docx(model, clean, str(out_dir / "translated.docx"), title=title)
+        files["docx"] = "translated.docx"
+    save_model(model, job_dir / "model.json")
+    return files
+
+
+def _source(job_dir: Path) -> Path:
+    reread = job_dir / "reread.pdf"
+    if reread.exists():
+        return reread
+    nowm = job_dir / "nowm.pdf"          # the working copy without watermarks
+    return nowm if nowm.exists() else job_dir / "input.pdf"
+
+
+def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_glossary: bool,
+        title: str, progress: ProgressFn) -> dict:
+    t0 = time.time()
+    src = job_dir / "input.pdf"
+    doc = pymupdf.open(src)
+    if not doc.needs_pass:  # an Italian document is handled as Italian, whatever was picked
+        found = languages.detect(" ".join(p.get_text() for p in doc))
+        if found != "auto":
+            settings.source_lang = found
+    wm_rows: list = []
+    from . import watermark
+    if not doc.needs_pass and watermark.enabled_for(settings.source_lang, settings.target_lang):
+        progress("analyze", 1, "Removing watermarks from the working copy")
+        try:
+            wm_rows = watermark.remove_watermarks(src, job_dir / "nowm.pdf")  # the uploaded file is never modified
+        except Exception:  # noqa: BLE001  - a watermark problem must never stop a translation
+            wm_rows = []
+        if wm_rows:
+            src = job_dir / "nowm.pdf"
+            doc = pymupdf.open(src)
+    note = ""
+    prep_warnings: list = []
+    profile = languages.get(settings.source_lang)  # per-language fixes, e.g. languages/it.py
+    if profile and not doc.needs_pass:
+        progress("analyze", 1, "Reading the scanned pages again")
+        note = profile.prepare(src, job_dir / "reread.pdf")
+        prep_warnings = list(getattr(profile, "WARNINGS", []))
+        if note:
+            src = job_dir / "reread.pdf"  # the output must be built from the cleaned pages
+            doc = pymupdf.open(src)
+    if doc.needs_pass:
+        raise ValueError("This PDF is password-protected. Remove the password and upload it again.")
+    if doc.page_count == 0:
+        raise ValueError("This PDF has no pages.")
+
+    progress("analyze", 2, f"Reading layout of {doc.page_count} page(s)")
+    # raised / lowered glyphs (m², CO₂, footnote marks) become <sup>/<sub>; Italian and Dutch jobs are left as they were
+    script_tags = not ({settings.source_lang, settings.target_lang} & {"it", "nl"})
+    model = analyze(doc, lambda i, n: progress("analyze", 2 + 18 * i / n, f"Reading layout: page {i} of {n}"),
+                    script_tags)
+    model.source_lang, model.target_lang = settings.source_lang, settings.target_lang
+    warnings = []
+    from ..languages import nl
+    from ..languages.features import advanced
+    if advanced(settings.source_lang, settings.target_lang) and settings.provider != "none":
+        import copy
+        from .layout_lock import header_regions, exclude_header, lock
+        original = {pm.number: copy.deepcopy(pm.paragraphs) for pm in model.pages}
+        headers, header_notes = header_regions(doc, model)
+        for pm in model.pages:
+            if pm.number in headers:
+                pm.protected = [headers[pm.number]]
+                exclude_header(pm)
+        warnings.extend({"type":"layout_review", "message":n} for n in header_notes)
+        from .layout_regions import refine
+        for message in refine(doc, model, settings.source_lang,
+                              lambda i,n: progress("analyze", 19, f"Refining visual layout: page {i} of {n}")):
+            warnings.append({"type": "scan_review", "message": message})
+        lock(doc, model, original)
+        from .image_text import add_image_paragraphs
+        for message in add_image_paragraphs(doc, model, settings.source_lang,
+                                            lambda i,n: progress("analyze", 19, f"Reading text inside images: {i} of {n}")):
+            warnings.append({"type": "scan_review", "message": message})
+        for pm in model.pages:
+            if pm.kind != "scanned": continue
+            valid=[]
+            for p in pm.paragraphs:
+                x,y,r,b=p.bbox
+                if (x<-.75 or y<-.75 or r>pm.width+.75 or b>pm.height+.75) and len(p.source.strip())<=2:
+                    warnings.append({"type":"scan_review","message":f"Page {pm.number+1}: out-of-page OCR noise {p.id} excluded; original artwork retained."})
+                    continue
+                valid.append(p)
+            pm.paragraphs=valid
+        if {"sv", "fr"} & {settings.source_lang, settings.target_lang}:   # Swedish / French only: lines -> paragraphs, descender room
+            from .sv_layout import prepare as sv_prepare
+            warnings.extend({"type": "scan_review", "message": m} for m in sv_prepare(model))
+    if note:
+        warnings.append({"type": "language", "message": note})
+    warnings.extend({"type": "ocr", "message": m} for m in prep_warnings)
+    if wm_rows:
+        warnings.append({"type": "watermark", "message": watermark.summarize(wm_rows)})
+    image_pages = [pm.number + 1 for pm in model.pages if pm.kind == "image_only"]
+    if image_pages:
+        warnings.append({"type": "no_text", "pages": image_pages,
+                         "message": f"Page(s) {', '.join(map(str, image_pages))} have no text layer. "
+                                    "Run OCR on them first; they are copied unchanged."})
+    if all(pm.kind == "image_only" for pm in model.pages):
+        raise ValueError("No selectable text found. This PDF is a scan without an OCR layer: run OCR first, "
+                         "then upload the searchable PDF.")
+
+    if not any(True for _ in model.paragraphs()):
+        raise ValueError("No readable text found in this PDF. If it is a scan, its OCR layer is empty: "
+                         "run OCR again, then upload the searchable PDF.")
+    model.retype_all = settings.provider == "none"
+
+    # ---- translation, de-duplicated (headers/footers repeat on every page)
+    paras = [p for p in model.paragraphs() if p.translate]
+    scanned_ids = {p.id for pm in model.pages if pm.kind == "scanned" for p in pm.paragraphs}
+    settings.ocr = bool(scanned_ids)
+    from ..languages import nl
+    dutch = advanced(settings.source_lang, settings.target_lang)        # the advanced toolset (any enabled language)
+    adv_translation = dutch and settings.provider != "none"
+    dutch_translation = nl.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"  # Dutch number rules
+    from ..languages import pl
+    polish_translation = pl.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"
+    if adv_translation:
+        # Pen marks that OCR misread as text are retired as deleted blocks: never translated or typeset.
+        paras = [p for p in model.paragraphs() if not (p.rich and p.rich.get("deleted"))]
+    numeric_flags = {}
+    protected_map: dict[str, tuple[str, list[str]]] = {}
+    unique: dict[str, str] = {}
+    for p in paras:
+        if dutch_translation:
+            ptext, values, numeric_flags[p.id] = nl.protect(p.source, settings.source_lang, settings.glossary)
+            p.translate = True
+        elif polish_translation:
+            # dates, amounts and areas are converted by rule (rules 6-9); anything unexpected falls back to V11 protection
+            try:
+                if settings.source_lang == "pl" and p.id in scanned_ids:
+                    p.source = pl.fix_ocr(p.source)      # "zt" is always "zł"
+                ptext, values, pl_flags = pl.protect(p.source, settings.source_lang, settings.glossary)
+                numeric_flags[p.id] = pl_flags
+            except Exception:  # noqa: BLE001
+                ptext, values = protect(p.source, ocr=p.id in scanned_ids)
+        else:
+            ptext, values = protect(p.source, ocr=p.id in scanned_ids)
+        protected_map[p.id] = (ptext, values)
+        if polish_translation and not needs_translation(ptext):
+            if values:                                   # a block that is only a date or an amount: converted, not translated
+                p.target = restore(ptext, values)
+                p.flags = p.flags + numeric_flags.get(p.id, [])
+                p.translate = True
+            else:
+                p.translate = False
+            continue
+        if dutch_translation and not needs_translation(ptext):
+            p.target = restore(ptext, values)
+            p.flags = p.flags + numeric_flags[p.id]
+            p.translate = True
+            continue
+        if not needs_translation(ptext):
+            p.translate = False
+            continue
+        unique.setdefault(ptext, f"s{len(unique)}")
+    segments = [{"id": sid, "text": t} for t, sid in unique.items()]
+    total_chars = sum(len(s["text"]) for s in segments)
+    glossary = {}
+    if use_default_glossary:
+        glossary.update(DEFAULT_GLOSSARY.get((settings.source_lang, settings.target_lang), {}))
+    if profile:
+        glossary.update(profile.GLOSSARY if settings.target_lang == "en" else {})
+    glossary.update(settings.glossary or {})
+    settings.glossary = glossary
+
+    label = "Checking layout (no AI)" if settings.provider == "none" else f"Translating with {settings.model}"
+    progress("translate", 20, f"{label}: {len(segments)} segments")
+    results, problems = translate_segments(
+        segments, settings,
+        lambda d, n: progress("translate", 20 + 60 * d / max(n, 1), f"{label}: {d} of {n} segments"))
+
+    flagged = 0
+    for p in paras:
+        if not p.translate:
+            continue
+        ptext, values = protected_map[p.id]
+        if ptext not in unique:
+            flagged += bool(p.flags)
+            continue
+        sid = unique[ptext]
+        tr = results.get(sid)
+        if profile and tr:
+            tr = profile.clean(tr)
+        p.target = restore(tr, values) if tr is not None else None
+        if polish_translation and tr and settings.target_lang == "pl":
+            tr = pl.clean_polish(tr)
+            p.target = restore(tr, values)
+        p.flags = (p.flags if adv_translation else []) + problems.get(sid, []) + numeric_flags.get(p.id, [])
+        if polish_translation and tr is not None:
+            # advisory only: the translation is kept, the reviewer is told what to look at
+            p.flags = p.flags + [f"Check: {m}" for m in pl.validate(ptext, tr) if m not in problems.get(sid, [])]
+        if dutch_translation and (tr is None or nl.validate(ptext, tr)):
+            p.target = p.source
+            p.flags = p.flags + ["Invalid translation: source retained for numerical safety"]
+        if p.flags:
+            flagged += 1
+
+    if profile and settings.target_lang == "en":  # one-letter words are otherwise skipped
+        for p in model.paragraphs():
+            word = profile.SINGLE_WORDS.get(p.source.strip())
+            if word:
+                p.translate, p.target, p.flags = True, word, []
+
+    if adv_translation and {"sv", "fr"} & {settings.source_lang, settings.target_lang}:
+        from .sv_layout import shrink_to_fit            # Swedish / French only: slightly smaller type before giving up on a block
+        shrink_to_fit(model)
+    if adv_translation:
+        from .layout_regions import preflight, completeness
+        for message in preflight(model)+completeness(model):
+            warnings.append({"type":"layout_review","message":message})
+        flagged = sum(bool(p.flags) for p in model.paragraphs())
+    # cleaning comes after translation: on scans only the paragraphs whose words change are erased
+    progress("clean", 80, "Removing the original text, keeping lines, tables and images")
+    make_clean(str(src), model, str(job_dir / "clean.pdf"),
+               lambda i, n: progress("clean", 80 + 10 * i / n, f"Cleaning page {i} of {n}"))
+    files = render_outputs(job_dir, model, outputs, title, progress)
+    if dutch:
+        save_model(model, job_dir / "initial_model.json")
+        make_clean(str(src), model, str(job_dir / "editor.pdf"))
+        if any(pm.kind == "scanned" for pm in model.pages) or any(p.fit.get("layout_deferred") for p in model.paragraphs()):
+            import copy
+            editor_model = copy.deepcopy(model)
+            editor_model.retype_all = True
+            make_clean(str(src), editor_model, str(job_dir / "editor-all.pdf"))
+            (job_dir / "editor-all.pdf").replace(job_dir / "editor.pdf")
+    overflow = sum(1 for p in model.paragraphs() if p.fit.get("overflow"))
+    shrunk = sum(1 for p in model.paragraphs() if p.fit.get("scale", 1) < 0.9)
+    if flagged:
+        warnings.append({"type": "flagged", "count": flagged,
+                         "message": f"{flagged} segment(s) need a look (missing placeholder or failed translation)."})
+    if overflow:
+        warnings.append({"type": "overflow", "count": overflow,
+                         "message": f"{overflow} segment(s) exceed their allocated area. Review the layout before downloading." if dutch else f"{overflow} segment(s) were too long for their box even at 60 % size."})
+    return {
+        "files": files,
+        "warnings": warnings,
+        "stats": {
+            "pages": len(model.pages),
+            "scanned_pages": sum(1 for pm in model.pages if pm.kind == "scanned"),
+            "paragraphs": sum(len(pm.paragraphs) for pm in model.pages),
+            "segments": len(segments),
+            "characters": total_chars,
+            "flagged": flagged,
+            "shrunk": shrunk,
+            "overflow": overflow,
+            "seconds": round(time.time() - t0, 1),
+        },
+    }

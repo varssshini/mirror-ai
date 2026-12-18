@@ -1,0 +1,36 @@
+test_boundary_rounding (test_dutch.DutchTests.test_boundary_rounding) ... ok
+test_dates (test_dutch.DutchTests.test_dates) ... ok
+test_glossary_and_validation (test_dutch.DutchTests.test_glossary_and_validation) ... ok
+test_numbers (test_dutch.DutchTests.test_numbers) ... ok
+test_overflow (test_dutch.DutchTests.test_overflow) ... ok
+test_protected (test_dutch.DutchTests.test_protected) ... ok
+test_rich_pdf (test_dutch.DutchTests.test_rich_pdf) ... ok
+test_sanitize (test_dutch.DutchTests.test_sanitize) ... ok
+test_editor (test_editor_browser.Browser.test_editor) ... ok
+test_direction_prompt_isolation (test_pipeline.Integration.test_direction_prompt_isolation) ... ok
+test_dutch_pipeline_both_directions (test_pipeline.Integration.test_dutch_pipeline_both_directions) ... ok
+test_scanned_layout_check (test_pipeline.Integration.test_scanned_layout_check) ... ok
+test_center_anchor (test_v8_layout.LayoutTests.test_center_anchor) ... ok
+test_no_expansion_across_neighbour (test_v8_layout.LayoutTests.test_no_expansion_across_neighbour) ... ok
+test_non_dutch_uses_legacy_planner (test_v8_layout.LayoutTests.test_non_dutch_uses_legacy_planner) ... ok
+test_original_baseline_and_pitch (test_v8_layout.LayoutTests.test_original_baseline_and_pitch) ... ok
+test_warning_acceptance_keeps_text_and_font (test_v8_layout.LayoutTests.test_warning_acceptance_keeps_text_and_font) ... ok
+test_warning_does_not_allow_page_clipping (test_v8_layout.LayoutTests.test_warning_does_not_allow_page_clipping) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 18.723s
+
+OK
+
+Actual Dutch sample verification (reviewed English text, no live AI):
+['Page 1: fresh printed OCR verified; 8 text block(s) repaired, 1 clause number(s) recovered, 1 missing printed block(s) recovered. Font estimate: serif.']
+p0-1 {'size': 9.9, 'scale': 1.0, 'lines': 8, 'overflow': False, 'box': [123.36000061035156, 170.8800048828125, 498.239990234375, 278.8800048828125], 'spacing': 1.3636363636363635, 'indent': 0.0, 'baseline': 178.79852294921875}
+p0-2 {'size': 9.9, 'scale': 1.0, 'lines': 5, 'overflow': False, 'box': [122.16000366210938, 306.7200012207031, 497.2799987792969, 374.57000122070315], 'spacing': 1.3707070707070708, 'indent': 0.0, 'baseline': 314.46124267578125}
+p0-3 {'size': 9.5, 'scale': 0.96, 'lines': 2, 'overflow': False, 'box': [121.44000244140625, 401.5199890136719, 490.55999755859375, 427.7855890136719], 'spacing': 1.3818181818181818, 'indent': 0.0, 'baseline': 409.26123046875}
+p0-4 {'size': 9.9, 'scale': 1.0, 'lines': 2, 'overflow': False, 'box': [121.19999694824219, 428.6400146484375, 505.9200134277344, 455.5800146484375], 'spacing': 1.3606060606060606, 'indent': 0.0, 'baseline': 436.3812255859375}
+p0-5-marker {'size': 9.9, 'scale': 1.0, 'lines': 1, 'overflow': False, 'kept': True}
+p0-5 {'size': 9.9, 'scale': 1.0, 'lines': 6, 'overflow': False, 'box': [120.4800033569336, 482.8800048828125, 493.67999267578125, 564.6000048828125], 'spacing': 1.3757575757575757, 'indent': 0.0, 'baseline': 490.6212158203125}
+p0-7 {'size': 9.9, 'scale': 1.0, 'lines': 5, 'overflow': False, 'box': [118.80000305175781, 591.8400268554688, 491.0400085449219, 659.9400268554688], 'spacing': 1.3757575757575757, 'indent': 0.0, 'baseline': 599.5811767578125}
+p0-8 {'size': 7.16, 'scale': 1.0, 'lines': 1, 'overflow': False, 'box': [85.91999816894531, 711.8400268554688, 163.67999267578125, 720.5800268554688], 'spacing': 1.2206703910614525, 'indent': 0.0, 'baseline': 716.7434692382812}
+p0-recovered-43 {'size': 8.1, 'scale': 1.0, 'lines': 1, 'overflow': False, 'box': [394.55999755859375, 712.3200073242188, 461.0400085449219, 722.0399780273438], 'spacing': 1.2, 'indent': 0.0, 'baseline': 717.8279907226563}
+All reviewed paragraphs present. Original dimensions unchanged.
