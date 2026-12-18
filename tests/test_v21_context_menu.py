@@ -79,7 +79,9 @@ class ContextMenu(unittest.TestCase):
                     self.assertNotIn(gone, items)
                 for removed in ("#rich-family", "#rich-size", "#rich-spacing", "#rich-painter", "#rich-paste"):
                     self.assertEqual(pg.locator(removed).count(), 0, removed + " should be gone from the page")
-                for shown in ('[data-cmd="bold"]', "#rich-color", '[data-align="left"]'):
+                for removed in ("[data-align]", '[data-cmd="insertUnorderedList"]'):      # V24: alignment and list removed
+                    self.assertEqual(pg.locator(removed).count(), 0, removed + " should be gone from the page")
+                for shown in ('[data-cmd="bold"]', '[data-cmd="italic"]', '[data-cmd="underline"]', "#rich-color"):
                     self.assertTrue(pg.locator(shown).is_visible(), shown + " should stay")
 
                 # Delete block
