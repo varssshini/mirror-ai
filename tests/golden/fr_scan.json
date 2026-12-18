@@ -1,0 +1,182 @@
+{
+ "paragraphs": [
+  {
+   "id": "p0-0",
+   "page": 0,
+   "kind": "scanned",
+   "bbox": [
+    49.9,
+    129.6,
+    195.4,
+    157.6
+   ],
+   "source": "CONTRAT DE BAIL",
+   "target": "LEASE AGREEMENT",
+   "flags": [
+    "Type reduced to 85 % to fit the original box"
+   ],
+   "translate": true,
+   "fit": {
+    "baseline": 147.072,
+    "box": [
+     49.91999816894531,
+     129.59515380859375,
+     195.35997009277344,
+     151.909371484375
+    ],
+    "indent": 0.0,
+    "lines": 1,
+    "overflow": false,
+    "scale": 1.0,
+    "size": 13.82,
+    "spacing": 1.439
+   }
+  },
+  {
+   "id": "p0-1",
+   "page": 0,
+   "kind": "scanned",
+   "bbox": [
+    49.9,
+    185.6,
+    272.6,
+    208.1
+   ],
+   "source": "Les parties conviennent de ce qui suit.",
+   "target": "The parties agree as follows.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "baseline": 199.632,
+    "box": [
+     49.91999816894531,
+     185.5557098388672,
+     272.6399230957031,
+     204.21351904296876
+    ],
+    "indent": 0.0,
+    "lines": 1,
+    "overflow": false,
+    "scale": 1.0,
+    "size": 13.09,
+    "spacing": 1.221
+   }
+  },
+  {
+   "id": "p0-2",
+   "page": 0,
+   "kind": "scanned",
+   "bbox": [
+    49.9,
+    235.6,
+    461.3,
+    258.0
+   ],
+   "source": "Le locataire paie mensuellement un loyer de 1.234,56 euros au bailleur.",
+   "target": "The tenant pays a monthly rent of 1.234,56 euros to the landlord.",
+   "flags": [],
+   "translate": true,
+   "fit": {
+    "baseline": 249.552,
+    "box": [
+     49.91999816894531,
+     235.61880493164062,
+     461.2801818847656,
+     254.088001953125
+    ],
+    "indent": 0.0,
+    "lines": 1,
+    "overflow": false,
+    "scale": 1.0,
+    "size": 12.96,
+    "spacing": 1.224
+   }
+  },
+  {
+   "id": "p0-3",
+   "page": 0,
+   "kind": "scanned",
+   "bbox": [
+    49.9,
+    285.7,
+    454.3,
+    308.5
+   ],
+   "source": "Le bailleur entretient le logement et corrige les défauts sous 14 jours.",
+   "target": "The landlord maintains the premises and remedies defects within 14 days.",
+   "flags": [
+    "Type reduced to 90 % to fit the original box"
+   ],
+   "translate": true,
+   "fit": {
+    "baseline": 299.904,
+    "box": [
+     49.91999816894531,
+     285.6831970214844,
+     454.3201599121094,
+     304.0714416992187
+    ],
+    "indent": 0.0,
+    "lines": 1,
+    "overflow": false,
+    "scale": 1.0,
+    "size": 11.91,
+    "spacing": 1.352
+   }
+  },
+  {
+   "id": "p0-4",
+   "page": 0,
+   "kind": "scanned",
+   "bbox": [
+    49.9,
+    335.7,
+    221.5,
+    358.4
+   ],
+   "source": "L'article 4.1.2 reste inchangé.",
+   "target": "Article 4.1.2 remains unchanged.",
+   "flags": [
+    "Type reduced to 85 % to fit the original box"
+   ],
+   "translate": true,
+   "fit": {
+    "baseline": 349.824,
+    "box": [
+     49.91999816894531,
+     335.6677551269531,
+     221.52008056640625,
+     353.7420801269531
+    ],
+    "indent": 0.0,
+    "lines": 1,
+    "overflow": false,
+    "scale": 1.0,
+    "size": 11.19,
+    "spacing": 1.438
+   }
+  }
+ ],
+ "warnings": [
+  "flagged",
+  "layout_review",
+  "layout_review",
+  "layout_review",
+  "layout_review",
+  "scan_review"
+ ],
+ "stats": {
+  "pages": 1,
+  "scanned_pages": 1,
+  "paragraphs": 5,
+  "segments": 5,
+  "characters": 222,
+  "flagged": 3,
+  "shrunk": 0,
+  "overflow": 0
+ },
+ "render_md5": "07000003a893be8381cabd1acfcd0fba",
+ "files": [
+  "translated.pdf"
+ ]
+}

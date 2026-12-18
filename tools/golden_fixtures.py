@@ -18,6 +18,10 @@ TEXT = {
            "Il conduttore paga mensilmente un canone di 1.234,56 euro al locatore.",
            "Il locatore provvede alla manutenzione dell'immobile entro 14 giorni.",
            "Il presente articolo 4.1.2 resta invariato."],
+    "fr": ["CONTRAT DE BAIL", "Les parties conviennent de ce qui suit.",
+           "Le locataire paie mensuellement un loyer de 1.234,56 euros au bailleur.",
+           "Le bailleur entretient le logement et corrige les défauts sous 14 jours.",
+           "L'article 4.1.2 reste inchangé."],
     "pl": ["UMOWA NAJMU", "Strony uzgadniaja co nastepuje.",
            "Najemca placi miesiecznie czynsz w wysokosci 1.234,56 zl na rzecz wynajmujacego.",
            "Wynajmujacy utrzymuje przedmiot najmu i usuwa wady w terminie 14 dni.",
@@ -69,7 +73,8 @@ def make_all(folder):
     folder = pathlib.Path(folder); folder.mkdir(parents=True, exist_ok=True)
     out = {}
     for name, fn, lang in (("nl_digital", digital, "nl"), ("nl_scan", scanned, "nl"), ("en_digital", digital, "en"),
-                           ("it_digital", digital, "it"), ("it_scan", scanned, "it")):
+                           ("it_digital", digital, "it"), ("it_scan", scanned, "it"),
+                           ("fr_digital", digital, "fr"), ("fr_scan", scanned, "fr"), ("en_fr_digital", digital, "en")):
         fn(folder / f"{name}.pdf", lang); out[name] = folder / f"{name}.pdf"
     return out
 
@@ -87,6 +92,14 @@ MAP = {
                    "The tenant pays a monthly rent of": "De huurder betaalt maandelijks een huur van", "euro to the landlord.": "euro aan de verhuurder.",
                    "The landlord maintains the premises and remedies defects within": "De verhuurder onderhoudt het gehuurde en vergoedt gebreken binnen",
                    "days.": "dagen.", "Article": "Artikel", "remains unchanged.": "blijft ongewijzigd."},
+    ("fr", "en"): {"CONTRAT DE BAIL": "LEASE AGREEMENT", "Les parties conviennent de ce qui suit.": "The parties agree as follows.",
+                   "Le locataire paie mensuellement un loyer de": "The tenant pays a monthly rent of", "euros au bailleur.": "euros to the landlord.",
+                   "Le bailleur entretient le logement et corrige les défauts sous": "The landlord maintains the premises and remedies defects within",
+                   "jours.": "days.", "L'article": "Article", "reste inchangé.": "remains unchanged."},
+    ("en", "fr"): {"LEASE AGREEMENT": "CONTRAT DE BAIL", "The parties agree as follows.": "Les parties conviennent de ce qui suit.",
+                   "The tenant pays a monthly rent of": "Le locataire paie mensuellement un loyer de", "euro to the landlord.": "euros au bailleur.",
+                   "The landlord maintains the premises and remedies defects within": "Le bailleur entretient le logement et corrige les défauts sous",
+                   "days.": "jours.", "Article": "Article", "remains unchanged.": "reste inchangé."},
     ("it", "en"): {"CONTRATTO DI LOCAZIONE": "LEASE AGREEMENT", "Le parti convengono quanto segue.": "The parties agree as follows.",
                    "Il conduttore paga mensilmente un canone di": "The tenant pays a monthly rent of", "euro al locatore.": "euro to the landlord.",
                    "Il locatore provvede alla manutenzione dell'immobile entro": "The landlord maintains the premises within",
@@ -138,6 +151,7 @@ def snapshot(job, res):
 
 CASES = [("nl_digital", "nl", "en"), ("nl_scan", "nl", "en"), ("en_digital", "en", "nl"),
          ("it_digital", "it", "en"), ("it_scan", "it", "en")]
+FR_CASES = [("fr_digital", "fr", "en"), ("fr_scan", "fr", "en"), ("en_fr_digital", "en", "fr")]
 
 if __name__ == "__main__":
     folder = pathlib.Path(tempfile.mkdtemp()); pdfs = make_all(folder)
