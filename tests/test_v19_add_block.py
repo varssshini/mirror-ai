@@ -53,9 +53,17 @@ class AddBlock(unittest.TestCase):
         with self.assertRaises(ValueError): make_block(model, 5)
         with self.assertRaises(ValueError): make_block(model, 0, text="   ")
 
-    def test_french_is_frozen(self):
-        model = pipeline.load_model(make_job("fr", "en") / "model.json")
-        with self.assertRaises(ValueError): make_block(model, 0)
+    def test_french_can_add_a_block_too(self):          # enabled for French in V20 (its translation rules stay frozen)
+        for src, tgt in (("fr", "en"), ("en", "fr")):
+            model = pipeline.load_model(make_job(src, tgt) / "model.json")
+            self.assertTrue(is_added(make_block(model, 0, 0.1, 0.7, "Ajouté à la main")))
+
+    def test_block_can_be_rendered_in_french_job(self):
+        job = make_job("fr", "en")
+        model = pipeline.load_model(job / "model.json")
+        make_block(model, 0, 0.1, 0.7, "Ajouté à la main")
+        pipeline.render_outputs(job, model, ["pdf"], "t", lambda *a: None)
+        self.assertIn("Ajouté à la main", pymupdf.open(job / "out" / "translated.pdf")[0].get_text())
 
     def test_block_appears_in_pdf_and_word_and_old_text_stays(self):
         job = make_job()

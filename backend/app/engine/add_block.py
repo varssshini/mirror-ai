@@ -10,7 +10,7 @@ from .model import DocModel, Paragraph
 from .rich_editor import validate_edit
 
 ADDED_PREFIX = "added-"
-FROZEN = {"fr"}            # French is frozen: no new editor features there
+FROZEN: set = set()        # language codes where adding a block is switched off (French was enabled on request in V20)
 
 
 def is_added(p: Paragraph) -> bool:
