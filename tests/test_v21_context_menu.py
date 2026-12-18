@@ -1,4 +1,4 @@
-"""V21: right-click menu in the editor (Add block here, Edit / Delete block, Move, Resize, Copy / Apply format).
+"""V21: right-click menu in the editor (Add block here, Edit / Delete block, Move, Resize).
 
 Optional browser test: needs `pip install playwright`, Chrome (set CHROME_PATH if it is not in the usual place) and the
 app running on http://localhost:8000 (start.bat). It creates a Layout-check job (no AI, no credits) and deletes it."""
@@ -73,10 +73,14 @@ class ContextMenu(unittest.TestCase):
                 first_id = first.get_attribute("data-id")
                 first.click(button="right")
                 items = menu_items()
-                for want in ["Edit block", "Delete block", "Move block", "Resize block", "Copy format", "Apply format",
-                             "Add block here"]:
+                for want in ["Edit block", "Delete block", "Move block", "Resize block", "Add block here"]:
                     self.assertTrue(any(x.startswith(want) for x in items), f"{want} missing: {items}")
-                self.assertTrue(item("Apply format").is_disabled())          # nothing copied yet
+                for gone in ("Copy format", "Apply format"):                  # V22: format options removed
+                    self.assertNotIn(gone, items)
+                for hidden in ("#rich-family", "#rich-size", "#rich-spacing", "#rich-painter", "#rich-paste"):
+                    self.assertFalse(pg.locator(hidden).is_visible(), hidden + " should be hidden")
+                for shown in ('[data-cmd="bold"]', "#rich-color", '[data-align="left"]'):
+                    self.assertTrue(pg.locator(shown).is_visible(), shown + " should stay")
 
                 # Delete block
                 item("Delete block").click()
