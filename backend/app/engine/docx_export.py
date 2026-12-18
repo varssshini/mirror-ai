@@ -2,9 +2,12 @@
 
 Each PDF page becomes one Word page of the same size. The cleaned page (tables,
 lines, logos, stamps, scan texture - without the original text) is placed behind
-the text, and every paragraph is an editable, absolutely positioned Word frame at
-its original x/y with the same font size, bold/italic runs, colour, alignment and
-line spacing."""
+the text. The text itself is ordinary flowing Word content - NO text boxes or
+frames: paragraphs are normal paragraphs whose vertical gap, left/right indent,
+font size, bold/italic runs, colour, alignment and line spacing reproduce the
+original position. Blocks that sit side by side (columns, table cells, label +
+value) are cells of a borderless layout table, so the whole document stays
+selectable, editable and reflowable."""
 from __future__ import annotations
 
 import io
@@ -61,35 +64,162 @@ def _run_xml(text, font, size, bold, italic, color, script="") -> str:
     return f'<w:r><w:rPr>{"".join(rpr)}</w:rPr><w:t xml:space="preserve">{escape(text)}</w:t></w:r>'
 
 
-def _frame_paragraph(p, text: str) -> str:
-    plan = plan_paragraph(p, text)
-    fs = plan.fs
-    x = min(plan.x_first, plan.x_rest)
-    width = plan.right - x
-    # Word measures text slightly differently: a little slack keeps the same line breaks
-    width = width * 1.02 + 1.5
-    first_indent = plan.x_first - plan.x_rest
-    pitch = plan.pitch if len(plan.lines) > 1 or len(p.lines) > 1 else max(plan.pitch, fs * 1.15)
-    # Word puts the baseline of an 'exact' line at roughly 80 % of the line height
-    y = plan.top + plan.b0 - 0.8 * pitch
-    height = pitch * len(plan.lines)
-    font = FAMILY_FONT.get(p.family, "Times New Roman")
-    ind = ""
-    if first_indent > 0.5:
-        ind = f'<w:ind w:left="0" w:right="0" w:firstLine="{_tw(first_indent)}"/>'
-    elif first_indent < -0.5:
-        ind = f'<w:ind w:left="{_tw(-first_indent)}" w:right="0" w:hanging="{_tw(-first_indent)}"/>'
+class _Item:
+    """One paragraph placed on a page, with the geometry Word needs."""
+
+    def __init__(self, p, text: str):
+        self.p, self.text = p, text
+        plan = plan_paragraph(p, text)
+        self.plan = plan
+        self.fs = plan.fs
+        self.nlines = max(1, len(plan.lines))
+        self.pitch = plan.pitch if len(plan.lines) > 1 or len(p.lines) > 1 else max(plan.pitch, plan.fs * 1.15)
+        # Word puts the baseline of an 'exact' line at roughly 80 % of the line height
+        self.top = max(0.0, plan.top + plan.b0 - 0.8 * self.pitch)
+        self.height = self.pitch * self.nlines
+        self.bottom = self.top + self.height
+        self.left = min(plan.x_first, plan.x_rest)
+        self.right = plan.right
+
+
+def _flow_paragraph(it: _Item, before: float, cont_left: float, cont_right: float) -> str:
+    """An ordinary Word paragraph (no frame) inside a container spanning cont_left..cont_right (pt)."""
+    p, plan = it.p, it.plan
+    left, right = it.left, it.right
+    # Word measures text slightly differently: a little slack keeps the same line breaks.
+    slack = (right - left) * 0.02 + 1.5
+    if p.align == "right":
+        left -= slack
+    elif p.align == "center":
+        left -= slack / 2
+        right += slack / 2
+    else:
+        right += slack
+    left, right = max(left, cont_left), min(right, cont_right)
+    ind_left = left - cont_left
+    first = plan.x_first - plan.x_rest
+    ind_right = cont_right - right
+    attrs = f'w:left="{_tw(ind_left + max(0.0, -first))}" w:right="{_tw(ind_right)}"'
+    if first > 0.5:
+        attrs += f' w:firstLine="{_tw(first)}"'
+    elif first < -0.5:
+        attrs += f' w:hanging="{_tw(-first)}"'
     ppr = (
-        f'<w:pPr><w:framePr w:w="{_tw(width)}" w:h="{_tw(height)}" w:hRule="atLeast" w:hSpace="0" w:vSpace="0" '
-        f'w:wrap="around" w:vAnchor="page" w:hAnchor="page" w:x="{_tw(x)}" w:y="{_tw(max(0, y))}"/>'
-        f'<w:widowControl w:val="0"/><w:spacing w:before="0" w:after="0" w:line="{_tw(pitch)}" w:lineRule="exact"/>'
-        f'{ind}<w:jc w:val="{JC.get(p.align, "left")}"/></w:pPr>'
+        f'<w:pPr><w:widowControl w:val="0"/>'
+        f'<w:spacing w:before="{_tw(max(0.0, before))}" w:after="0" w:line="{_tw(it.pitch)}" w:lineRule="exact"/>'
+        f'<w:ind {attrs}/><w:jc w:val="{JC.get(p.align, "left")}"/></w:pPr>'
     )
+    font = FAMILY_FONT.get(p.family, "Times New Roman")
     # keep spaced French punctuation with its word (Word wraps on normal spaces)
-    text = re.sub(r"([«“„¿¡])\s+", lambda m: m.group(1) + " ", text)
-    text = re.sub(r"\s+([»”:;!?%])", lambda m: " " + m.group(1), text)
-    runs = "".join(_run_xml(t, font, fs, b, it, p.color, sc) for t, b, it, sc in _runs(text, p.bold, p.italic))
+    text = re.sub(r"([«“„¿¡])\s+", lambda m: m.group(1) + " ", it.text)
+    text = re.sub(r"\s+([»”:;!?%])", lambda m: " " + m.group(1), text)
+    runs = "".join(_run_xml(t, font, it.fs, b, i, p.color, sc) for t, b, i, sc in _runs(text, p.bold, p.italic))
     return f'<w:p {W_NS}>{ppr}{runs}</w:p>'
+
+
+def _spacer(height: float) -> str:
+    """An empty paragraph of an exact height: vertical gap before a table, or a separator between tables."""
+    h = min(max(height, 1.0), 1500.0)
+    return (f'<w:p {W_NS}><w:pPr><w:spacing w:before="0" w:after="0" w:line="{_tw(h)}" w:lineRule="exact"/>'
+            f'<w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>'), h
+
+
+def _bands(items: list[_Item]) -> list[list[_Item]]:
+    """Group paragraphs whose vertical extents overlap: those sit side by side on the page."""
+    bands: list[list[_Item]] = []
+    top = bottom = 0.0
+    for it in sorted(items, key=lambda i: (i.top, i.left)):
+        if bands:
+            overlap = min(it.bottom, bottom) - max(it.top, top)
+            if overlap > 0.3 * it.height:
+                bands[-1].append(it)
+                bottom = max(bottom, it.bottom)
+                continue
+        bands.append([it])
+        top, bottom = it.top, it.bottom
+    return bands
+
+
+def _columns(band: list[_Item]) -> list[list[_Item]]:
+    """Split a band into horizontal columns (groups whose x-ranges overlap)."""
+    cols: list[list[_Item]] = []
+    col_right = 0.0
+    for it in sorted(band, key=lambda i: (i.left, i.top)):
+        if cols and it.left < col_right - 1.0:
+            cols[-1].append(it)
+            col_right = max(col_right, it.right)
+        else:
+            cols.append([it])
+            col_right = it.right
+    for c in cols:
+        c.sort(key=lambda i: i.top)
+    return cols
+
+
+def _stack(items: list[_Item], origin: float, cont_left: float, cont_right: float) -> tuple[list[str], float]:
+    """Paragraphs one under the other, gaps from their original y. Returns (xml, bottom y reached)."""
+    out, cursor = [], origin
+    for it in items:
+        before = max(0.0, it.top - cursor)
+        out.append(_flow_paragraph(it, before, cont_left, cont_right))
+        cursor += before + it.height
+    return out, cursor
+
+
+def _layout_table(cols: list[list[_Item]], top: float, page_w: float) -> tuple[str, float]:
+    """A borderless table: one cell per column. Returns (xml, row height)."""
+    starts = [min(i.left for i in c) for c in cols]
+    ends = starts[1:] + [min(page_w, max(i.right for c in cols for i in c) + 3.0)]
+    ends[-1] = max(ends[-1], starts[-1] + 5.0)
+    cells, heights = [], []
+    for c, x0, x1 in zip(cols, starts, ends):
+        paras, bottom = _stack(c, top, x0, x1)
+        heights.append(bottom - top)
+        cells.append((x0, x1, paras))
+    row_h = max(heights)
+    grid = "".join(f'<w:gridCol w:w="{_tw(x1 - x0)}"/>' for x0, x1, _ in cells)
+    tcs = "".join(
+        f'<w:tc><w:tcPr><w:tcW w:w="{_tw(x1 - x0)}" w:type="dxa"/></w:tcPr>{"".join(paras)}</w:tc>'
+        for x0, x1, paras in cells
+    )
+    total = sum(x1 - x0 for x0, x1, _ in cells)
+    xml = (
+        f'<w:tbl {W_NS}><w:tblPr><w:tblW w:w="{_tw(total)}" w:type="dxa"/><w:tblInd w:w="{_tw(starts[0])}" w:type="dxa"/>'
+        f'<w:tblLayout w:type="fixed"/>'
+        f'<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/>'
+        f'<w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr>'
+        f'<w:tblGrid>{grid}</w:tblGrid>'
+        f'<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="{_tw(row_h)}" w:hRule="atLeast"/></w:trPr>{tcs}</w:tr></w:tbl>'
+    )
+    return xml, row_h
+
+
+def _page_flow(items: list[_Item], start: float, page_w: float) -> list[str]:
+    """The page's text as normal Word content, starting at y = start (below the background anchor)."""
+    out: list[str] = []
+    cursor = start
+    prev_table = False
+    for band in _bands(items):
+        cols = _columns(band)
+        top = min(i.top for i in band)
+        if len(cols) == 1:
+            xml, cursor = _stack(cols[0], cursor, 0.0, page_w)
+            out.extend(xml)
+            prev_table = False
+            continue
+        gap = top - cursor
+        if gap > 0.5 or prev_table:
+            sp, h = _spacer(gap)
+            out.append(sp)
+            cursor += h
+        tbl, row_h = _layout_table(cols, cursor, page_w)
+        out.append(tbl)
+        cursor += row_h
+        prev_table = True
+    if prev_table:
+        sp, h = _spacer(1.0)    # Word needs a paragraph after a table
+        out.append(sp)
+    return out
 
 
 def _anchor_background(run, image_bytes: bytes, width_pt: float, height_pt: float, idx: int) -> None:
@@ -133,7 +263,18 @@ def export_docx(model: DocModel, clean_path: str, out_path: str, title: str = ""
         body.remove(sect)  # re-added at the end so every page's content precedes it
 
     for idx, pm in enumerate(model.pages):
-        # frames first, then the page's anchor paragraph (background + page break)
+        # the page's anchor paragraph first (background picture, page break), then the text as flowing content
+        pix = clean[pm.number].get_pixmap(dpi=150, alpha=False)
+        img = pix.tobytes("jpeg", jpg_quality=85)
+        para = doc.add_paragraph()
+        pf = para.paragraph_format
+        pf.space_before = pf.space_after = Pt(0)
+        pf.line_spacing = Pt(1)
+        if idx > 0:
+            pf.page_break_before = True
+        _anchor_background(para.add_run(), img, pm.width, pm.height, idx)
+
+        items: list[_Item] = []
         for p in pm.paragraphs:
             if not retyped(p, pm.kind, model.retype_all):
                 continue
@@ -149,19 +290,11 @@ def export_docx(model: DocModel, clean_path: str, out_path: str, title: str = ""
                 q.pitch = d["size"] * d["spacing"]
                 q.lines = []
                 q.indent = 0
-                body.append(parse_xml(_frame_paragraph(q, plain(d["html"]))))
+                items.append(_Item(q, plain(d["html"])))
                 continue
-            body.append(parse_xml(_frame_paragraph(p, paragraph_text(p, True))))
-        pix = clean[pm.number].get_pixmap(dpi=150, alpha=False)
-        img = pix.tobytes("jpeg", jpg_quality=85)
-        para = doc.add_paragraph()
-        pf = para.paragraph_format
-        pf.space_before = pf.space_after = Pt(0)
-        pf.line_spacing = Pt(1)
-        _anchor_background(para.add_run(), img, pm.width, pm.height, idx)
-        if idx < len(model.pages) - 1:
-            br = para.add_run()
-            br._r.append(parse_xml(f'<w:br {W_NS} w:type="page"/>'))
+            items.append(_Item(p, paragraph_text(p, True)))
+        for xml in _page_flow(items, 1.0, pm.width):
+            body.append(parse_xml(xml))
     if sect is not None:
         body.append(sect)
     doc.save(out_path)
