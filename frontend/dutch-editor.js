@@ -52,12 +52,12 @@ export function attachDutch(view, {$,$$,esc,api,toast,showPage,richText}) {
     const d=current.get(s.id);if(d){$('#rich-delete').disabled=!!d.deleted;$('#rich-restore').disabled=!d.deleted;const spacing=$('#rich-spacing');spacing.querySelector('[data-original]')?.remove();if(![1,1.15,1.5,2].includes(d.spacing)){const option=new Option(`Original (${d.spacing.toFixed(2)})`,String(d.spacing));option.dataset.original='1';spacing.add(option);}spacing.value=String(d.spacing);$('#rich-family').value=d.family;$('#rich-size').value=d.size;if(selectedRange())syncFontControls();$('#rich-color').value='#'+(d.color??s.color??0).toString(16).padStart(6,'0');}handles();}
   function scaleLayer(layer){const s=view.segments.find(x=>x.page===view.page);if(!s)return;const w=layer.parentElement.clientWidth;if(!w)return;layer.style.width=`${s.page_size[0]*4/3}px`;layer.style.height=`${s.page_size[1]*4/3}px`;layer.style.transform=`scale(${w/(s.page_size[0]*4/3)})`;layer.style.transformOrigin='top left';}
   function geometry(e,d,s){const [pw,ph]=s.page_size,[x,y,r,b]=d.box;Object.assign(e.style,{left:`${x/pw*100}%`,top:`${y/ph*100}%`,width:`${(r-x)/pw*100}%`,height:`${(b-y)/ph*100}%`});}
-  function paint(){sync();const layer=$('[data-kind="translated"] .boxes',proof);if(!layer)return;scaleLayer(layer);layer.replaceChildren();layer.classList.toggle('exact-layout',exact);layer.onclick=ev=>{if(!adding||ev.target!==layer)return;const r=layer.getBoundingClientRect();addBlock((ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height);};const img=layer.parentElement.querySelector('img');if(img){const url=`/api/jobs/${view.job.id}/pages/${exact?'translated':'editor'}/${view.page}.jpg?w=2000&v=${view.version||''}`;if(img.getAttribute('src')!==url)img.src=url;}$('#rich-exact').textContent=exact?'Edit layout':'Exact layout';
+  function paint(){sync();const layer=$('[data-kind="translated"] .boxes',proof);if(!layer)return;scaleLayer(layer);layer.replaceChildren();layer.classList.toggle('exact-layout',exact);layer.oncontextmenu=ev=>openMenu(ev,null);layer.onclick=ev=>{if(!adding||ev.target!==layer)return;const r=layer.getBoundingClientRect();addBlock((ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height);};const img=layer.parentElement.querySelector('img');if(img){const url=`/api/jobs/${view.job.id}/pages/${exact?'translated':'editor'}/${view.page}.jpg?w=2000&v=${view.version||''}`;if(img.getAttribute('src')!==url)img.src=url;}$('#rich-exact').textContent=exact?'Edit layout':'Exact layout';
     for(const s of view.segments.filter(x=>x.page===view.page)){const d=current.get(s.id),e=document.createElement('div');e.className='box rich-block'+(d.deleted?' deleted':'')+(s.flags?.length?' flag':'');e.dataset.id=s.id;e.contentEditable=d.deleted||busy||exact?'false':'true';e.spellcheck=false;e.innerHTML=d.deleted?'':d.html;if(d.deleted)e.setAttribute('aria-hidden','true');if(d.deleted&&peek===s.id)e.classList.add('peek');geometry(e,d,s);
       Object.assign(e.style,{fontFamily:familyCSS[d.family],fontSize:`${d.size}pt`,lineHeight:d.spacing,textIndent:`${d.indent||0}pt`,paddingLeft:`${Math.max(0,-(d.indent||0))}pt`,textAlign:d.align,color:'#'+(d.color??s.color??0).toString(16).padStart(6,'0'),fontWeight:(d.bold??s.bold)?'bold':'normal',fontStyle:(d.italic??s.italic)?'italic':'normal'});
       e.onpointerdown=ev=>{ev.stopPropagation();if(busy)return;if(mode==='move'&&selected===s.id)startDrag(ev,'move');};e.onclick=()=>{if(exact){exact=false;selected=s.id;paint();active()?.focus({preventScroll:true});}else select(s);};e.onfocus=()=>{if(!exact)select(s);};
       e.onbeforeinput=ev=>{if(saving||busy){ev.preventDefault();return;}if(!typingBefore)typingBefore=snapshot();};e.oninput=()=>{d.html=e.innerHTML;capture();check();counts();};e.onblur=()=>{capture();finish();check();};e.onkeyup=()=>capture();e.onmouseup=()=>capture();
-      e.onpaste=ev=>{ev.preventDefault();document.execCommand('insertText',false,ev.clipboardData.getData('text/plain'));};layer.append(e);
+      e.onpaste=ev=>{ev.preventDefault();document.execCommand('insertText',false,ev.clipboardData.getData('text/plain'));};e.oncontextmenu=ev=>{ev.stopPropagation();openMenu(ev,s);};layer.append(e);
     }
     if(selected&&byId(selected)?.page===view.page)select(byId(selected));else{selected=null;selectionState=null;$('#seg-list').innerHTML='<li class="comparison-text">Click a translated block to compare its original wording.</li>';}
     counts();check();refreshMatches();
@@ -77,6 +77,42 @@ export function attachDutch(view, {$,$$,esc,api,toast,showPage,richText}) {
   $('#rich-family').onchange=e=>{if(e.target.value)askScope('family',e.target.value);};
   // A blank action value also allows reapplying the currently displayed family to a larger scope.
   $('#rich-family').addEventListener('pointerdown',()=>{capture(false);$('#rich-family').value='';});$('#rich-size').onchange=e=>{const n=+e.target.value;if(n>=4&&n<=96)askScope('size',n);};$('#rich-color').onchange=e=>{const color=e.target.value;if(selectedRange())styleRange({color});else if(selected)act(()=>{current.get(selected).color=parseInt(color.slice(1),16);});};
+  // ---- right-click menu: Add block here, Edit / Delete block, Move, Resize, Copy / Apply format, Deleted blocks list
+  let menu=null,menuAt=0;
+  function closeMenu(){if(menu){menu.remove();menu=null;}}
+  function openMenu(ev,s){
+    if(ev.shiftKey)return;                                   // Shift + right-click keeps the browser's own menu (spelling, paste)
+    ev.preventDefault();closeMenu();if(busy||saving)return;finish();
+    const layer=$('[data-kind="translated"] .boxes',proof);if(!layer)return;
+    const r=layer.getBoundingClientRect();const fx=(ev.clientX-r.left)/r.width,fy=(ev.clientY-r.top)/r.height;
+    const d=s?current.get(s.id):null;const items=[];
+    const useBlock=fn=>()=>{exact=false;if(selected!==s.id){selected=s.id;}paint();select(s);fn();};
+    if(s&&d&&!d.deleted){
+      items.push(['Edit block',useBlock(()=>{const e=active();if(!e)return;e.focus();const g=document.createRange();g.selectNodeContents(e);g.collapse(false);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(g);capture();})]);
+      items.push(['Delete block',useBlock(()=>$('#rich-delete').click())]);
+      items.push(['Move block',useBlock(()=>$('#rich-move').click())]);
+      items.push(['Resize block',useBlock(()=>$('#rich-resize').click())]);
+      items.push(['Copy format',useBlock(()=>$('#rich-painter').click())]);
+      items.push(['Apply format',useBlock(()=>$('#rich-paste').click()),$('#rich-paste').disabled]);
+      items.push(null);
+    }
+    items.push(['Add block here',()=>addBlock(fx,fy)]);
+    const nDeleted=view.segments.filter(x=>current.get(x.id)?.deleted).length;
+    items.push([`Deleted blocks (${nDeleted})`,()=>$('#rich-deleted-toggle').click()]);
+    menu=document.createElement('div');menu.className='rich-context-menu';menu.setAttribute('role','menu');
+    for(const it of items){
+      if(!it){const hr=document.createElement('hr');menu.append(hr);continue;}
+      const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=it[0];b.disabled=!!it[2];
+      b.onclick=()=>{closeMenu();it[1]();};menu.append(b);
+    }
+    document.body.append(menu);menuAt=performance.now();
+    const w=menu.offsetWidth,h=menu.offsetHeight;
+    menu.style.left=`${Math.max(4,Math.min(ev.clientX,window.innerWidth-w-4))}px`;menu.style.top=`${Math.max(4,Math.min(ev.clientY,window.innerHeight-h-4))}px`;
+    menu.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+  }
+  document.addEventListener('pointerdown',ev=>{if(menu&&!menu.contains(ev.target))closeMenu();},true);
+  document.addEventListener('keydown',ev=>{if(!menu)return;if(ev.key==='Escape'){closeMenu();return;}if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();const bs=[...menu.querySelectorAll('button:not(:disabled)')];const i=bs.indexOf(document.activeElement);bs[(i+(ev.key==='ArrowDown'?1:-1)+bs.length)%bs.length]?.focus();}});
+  window.addEventListener('blur',closeMenu);window.addEventListener('resize',closeMenu);proof.addEventListener('scroll',()=>{if(performance.now()-menuAt>400)closeMenu();},true);   // a scroll that was already under way must not close a menu that has just opened
   const addBtn=$('#rich-add');
   function stopAdding(){adding=false;proof.classList.remove('adding');addBtn.classList.remove('active');addBtn.setAttribute('aria-pressed','false');}
   addBtn.onclick=()=>{if(busy||saving)return;finish();if(adding){stopAdding();return;}exact=false;adding=true;proof.classList.add('adding');addBtn.classList.add('active');addBtn.setAttribute('aria-pressed','true');paint();toast('Click on the page where the new block should go.');};
