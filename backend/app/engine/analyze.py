@@ -6,6 +6,7 @@ in. Works for born-digital PDFs and for scanned PDFs that carry an invisible OCR
 text layer (render mode 3)."""
 from __future__ import annotations
 
+import os
 import re
 import statistics
 from typing import Optional
@@ -654,6 +655,48 @@ def _drop_text_underlines(rules: list[tuple], lines: list[Line]) -> list[tuple]:
     return keep
 
 
+# --------------------------------------------------------------------------- find_tables (PyMuPDF)
+# MIRROR_TABLES=both (default): cells from detect_cells + cells from PyMuPDF page.find_tables().
+# MIRROR_TABLES=own: only detect_cells, exactly as before this change.
+TABLE_MODE = os.environ.get("MIRROR_TABLES", "both").strip().lower()
+
+
+def _cells_from_find_tables(page: pymupdf.Page, rules: list[tuple]) -> list[tuple]:
+    """Table cells found by page.find_tables(). Scans have no vector lines, so the rule
+    segments already detected (from drawings or from the page image) are passed as add_lines."""
+    extra = []
+    for x0, y0, x1, y1 in rules:
+        if x1 - x0 >= y1 - y0:
+            y = (y0 + y1) / 2
+            extra.append(((x0, y), (x1, y)))
+        else:
+            x = (x0 + x1) / 2
+            extra.append(((x, y0), (x, y1)))
+    try:
+        found = page.find_tables(strategy="lines", add_lines=extra or None)
+    except Exception:  # noqa: BLE001 - a failed table search must never stop the analysis
+        return []
+    pw, ph = page.rect.width, page.rect.height
+    cells = []
+    for t in found.tables:
+        for c in t.cells:
+            if not c:
+                continue
+            cw, ch = c[2] - c[0], c[3] - c[1]
+            if cw >= 8 and ch >= 6 and cw * ch <= 0.5 * pw * ph:   # same size limits as detect_cells
+                cells.append(tuple(float(v) for v in c))
+    return cells
+
+
+def _merge_cells(own: list[tuple], extra: list[tuple]) -> list[tuple]:
+    """Keep every cell of detect_cells; add a find_tables cell only if no near-identical one exists."""
+    out = list(own)
+    for c in extra:
+        if not any(all(abs(c[k] - d[k]) < 3 for k in range(4)) for d in out):
+            out.append(c)
+    return out
+
+
 # --------------------------------------------------------------------------- entry
 def analyze(doc: pymupdf.Document, progress=None, script_tags: bool = True) -> DocModel:
     pages = []
@@ -670,6 +713,8 @@ def analyze(doc: pymupdf.Document, progress=None, script_tags: bool = True) -> D
             img = page_image(page)
             rules, rule_mask = rules_from_image(img, pw)
         cells = detect_cells(rules, pw, ph)
+        if TABLE_MODE == "both":
+            cells = _merge_cells(cells, _cells_from_find_tables(page, rules))
         pm = Page(number=i, width=pw, height=ph, kind=kind, cells=cells, rules=rules)
         if kind != "image_only":
             lines, skipped = extract_lines(page, cells, script_tags)
