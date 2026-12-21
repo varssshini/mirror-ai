@@ -131,6 +131,12 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
                 pm.protected = [headers[pm.number]]
                 exclude_header(pm)
         warnings.extend({"type":"layout_review", "message":n} for n in header_notes)
+        from . import doc_fixes
+        stamp_areas = {}
+        if doc_fixes.enabled(settings.source_lang, settings.target_lang):   # Swedish / French / Turkish only
+            from . import stamps
+            stamp_notes, stamp_areas = stamps.protect(doc, model)
+            warnings.extend(stamp_notes)
         from .layout_regions import refine
         for message in refine(doc, model, settings.source_lang,
                               lambda i,n: progress("analyze", 19, f"Refining visual layout: page {i} of {n}")):
@@ -140,6 +146,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         for message in add_image_paragraphs(doc, model, settings.source_lang,
                                             lambda i,n: progress("analyze", 19, f"Reading text inside images: {i} of {n}")):
             warnings.append({"type": "scan_review", "message": message})
+        if stamp_areas:                                  # blocks the later steps may have added inside a stamp
+            warnings.extend(stamps.drop_text(model, stamp_areas))
         for pm in model.pages:
             if pm.kind != "scanned": continue
             valid=[]
@@ -172,9 +180,15 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
                          "run OCR again, then upload the searchable PDF.")
     model.retype_all = settings.provider == "none"
 
-    if settings.source_lang == "tr" and settings.provider != "none":   # Turkish OCR repair, before protection
-        from .tr_repair import repair_model
-        warnings.extend(repair_model(model))
+    from . import doc_fixes
+    fixes = doc_fixes.enabled(settings.source_lang, settings.target_lang) and settings.provider != "none"
+    if fixes:                                            # Swedish / French / Turkish only (Part B)
+        if settings.source_lang == "tr":                 # Turkish OCR repair, before protection (Part A)
+            from .tr_repair import repair_model
+            warnings.extend(repair_model(model))
+        warnings.extend(doc_fixes.print_artifacts(model))
+        warnings.extend(doc_fixes.repair_ibans(model))
+        warnings.extend(doc_fixes.unify_repeats(model))
 
     # ---- translation, de-duplicated (headers/footers repeat on every page)
     paras = [p for p in model.paragraphs() if p.translate]
@@ -305,15 +319,18 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         from .tr_layout import preflight                 # blocks grow to fit before they are ever deferred
         for message in preflight(model)+completeness(model):
             warnings.append({"type":"layout_review","message":message})
+        if fixes:                                        # never half original, half translated; list what stays behind
+            warnings.extend(doc_fixes.all_or_nothing(model))
+            warnings.extend(doc_fixes.review_warnings(model, warnings))
         flagged = sum(bool(p.flags) for p in model.paragraphs())
     # cleaning comes after translation: on scans only the paragraphs whose words change are erased
     progress("clean", 80, "Removing the original text, keeping lines, tables and images")
-    make_clean(str(src), model, str(job_dir / "clean.pdf"),
+    make_clean(str(src), doc_fixes.erase_margin(model) if fixes else model, str(job_dir / "clean.pdf"),
                lambda i, n: progress("clean", 80 + 10 * i / n, f"Cleaning page {i} of {n}"))
     files = render_outputs(job_dir, model, outputs, title, progress)
     if dutch:
         save_model(model, job_dir / "initial_model.json")
-        make_clean(str(src), model, str(job_dir / "editor.pdf"))
+        make_clean(str(src), doc_fixes.erase_margin(model) if fixes else model, str(job_dir / "editor.pdf"))
         if any(pm.kind == "scanned" for pm in model.pages) or any(p.fit.get("layout_deferred") for p in model.paragraphs()):
             import copy
             editor_model = copy.deepcopy(model)
