@@ -4,7 +4,9 @@ backend/app/languages/fr.py must stay byte-identical (line endings ignored).
 
 French shares code with Swedish (pipeline.py branches on {"sv", "fr"}, features.ADVANCED). Work on Swedish must not
 change anything for French; if this test fails after a Swedish change, the change leaked into French - gate it on sv.
-To deliberately unfreeze French, say so, then re-record with the FR_CASES loop in tools/golden_fixtures.py."""
+To deliberately unfreeze French, say so, then re-record with the FR_CASES loop in tools/golden_fixtures.py.
+V28: re-recorded on purpose. The user asked for blocks to grow to fit their text in every language, so the type is no
+longer reduced to 85 % where the box can simply be widened (engine/tr_layout.py). Prompts and fr.py are unchanged."""
 import hashlib, json, pathlib, sys, tempfile, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]

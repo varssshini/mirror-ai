@@ -12,23 +12,22 @@
    ],
    "source": "LEASE AGREEMENT",
    "target": "HUUROVEREENKOMST",
-   "flags": [
-    "Page 1, p0-1: A translated word exceeds the locked source width. Original text retained in PDF; translated text available in editor for correction."
-   ],
+   "flags": [],
    "translate": true,
    "fit": {
+    "baseline": 150.0,
     "box": [
      50.0,
      134.9499969482422,
-     187.70399475097656,
-     154.18600463867188
+     209.70399475097656,
+     154.9
     ],
-    "kept": true,
-    "layout_deferred": true,
+    "indent": 0.0,
     "lines": 1,
-    "overflow": true,
-    "scale": 1,
-    "size": 14.0
+    "overflow": false,
+    "scale": 1.0,
+    "size": 14.0,
+    "spacing": 1.22
    }
   },
   {
@@ -55,7 +54,7 @@
     ],
     "indent": 0.0,
     "lines": 2,
-    "overflow": true,
+    "overflow": false,
     "scale": 1.0,
     "size": 11.0,
     "spacing": 1.22
@@ -85,7 +84,7 @@
     ],
     "indent": 0.0,
     "lines": 2,
-    "overflow": true,
+    "overflow": false,
     "scale": 1.0,
     "size": 11.0,
     "spacing": 1.22
@@ -115,7 +114,7 @@
     ],
     "indent": 0.0,
     "lines": 2,
-    "overflow": true,
+    "overflow": false,
     "scale": 1.0,
     "size": 11.0,
     "spacing": 1.22
@@ -145,30 +144,25 @@
     ],
     "indent": 0.0,
     "lines": 1,
-    "overflow": true,
+    "overflow": false,
     "scale": 1.0,
     "size": 11.0,
     "spacing": 1.22
    }
   }
  ],
- "warnings": [
-  "flagged",
-  "layout_review",
-  "layout_review",
-  "overflow"
- ],
+ "warnings": [],
  "stats": {
   "pages": 1,
   "scanned_pages": 0,
   "paragraphs": 5,
   "segments": 5,
   "characters": 206,
-  "flagged": 1,
+  "flagged": 0,
   "shrunk": 0,
-  "overflow": 5
+  "overflow": 0
  },
- "render_md5": "5ef6caa6827b9f963a63cf3d6ff21787",
+ "render_md5": "61ab04300836e85cd5a96aa3bc564026",
  "files": [
   "translated.pdf"
  ]

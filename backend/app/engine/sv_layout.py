@@ -142,7 +142,8 @@ def shrink_to_fit(model, floor=.75, min_pt=5.0):
     would otherwise keep the untranslated original in the PDF. Try slightly smaller type first, in 5 % steps, never
     below `floor` of the original size or `min_pt` points. The box itself, its position and every neighbour stay
     as they are. Blocks that still do not fit go through the existing check unchanged (flagged for review)."""
-    from .dutch_layout import plan
+    from .tr_layout import planner_for          # dutch_layout.plan for every language except Turkish
+    plan = planner_for(model)
     from .model import retyped
     changed = 0
     for pm in model.pages:

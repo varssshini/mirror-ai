@@ -286,8 +286,8 @@ def render_pdf(model: DocModel, clean_path: str, out_path: str, use_target: bool
                 continue
             text = paragraph_text(p, use_target)
             if dutch and use_target:
-                from .dutch_layout import plan as dutch_plan
-                plan = dutch_plan(p, text, pm)
+                from .tr_layout import planner_for          # dutch_layout.plan for every language except Turkish
+                plan = planner_for(model)(p, text, pm)
             elif polish:
                 from .pl_layout import plan as pl_plan
                 plan = pl_plan(p, text, pm, pl_ctx)

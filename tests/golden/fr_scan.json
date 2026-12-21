@@ -12,24 +12,22 @@
    ],
    "source": "CONTRAT DE BAIL",
    "target": "LEASE AGREEMENT",
-   "flags": [
-    "Type reduced to 85 % to fit the original box"
-   ],
+   "flags": [],
    "translate": true,
    "fit": {
     "baseline": 147.072,
     "box": [
      49.91999816894531,
      129.59515380859375,
-     195.35997009277344,
-     151.909371484375
+     213.35997009277344,
+     152.763021484375
     ],
     "indent": 0.0,
     "lines": 1,
     "overflow": false,
     "scale": 1.0,
-    "size": 13.82,
-    "spacing": 1.439
+    "size": 16.26,
+    "spacing": 1.223
    }
   },
   {
@@ -104,24 +102,22 @@
    ],
    "source": "Le bailleur entretient le logement et corrige les défauts sous 14 jours.",
    "target": "The landlord maintains the premises and remedies defects within 14 days.",
-   "flags": [
-    "Type reduced to 90 % to fit the original box"
-   ],
+   "flags": [],
    "translate": true,
    "fit": {
     "baseline": 299.904,
     "box": [
      49.91999816894531,
      285.6831970214844,
-     454.3201599121094,
-     304.0714416992187
+     486.3201599121094,
+     304.53449169921873
     ],
     "indent": 0.0,
     "lines": 1,
     "overflow": false,
     "scale": 1.0,
-    "size": 11.91,
-    "spacing": 1.352
+    "size": 13.23,
+    "spacing": 1.217
    }
   },
   {
@@ -136,32 +132,26 @@
    ],
    "source": "L'article 4.1.2 reste inchangé.",
    "target": "Article 4.1.2 remains unchanged.",
-   "flags": [
-    "Type reduced to 85 % to fit the original box"
-   ],
+   "flags": [],
    "translate": true,
    "fit": {
     "baseline": 349.824,
     "box": [
      49.91999816894531,
      335.6677551269531,
-     221.52008056640625,
-     353.7420801269531
+     243.52008056640625,
+     354.43350512695315
     ],
     "indent": 0.0,
     "lines": 1,
     "overflow": false,
     "scale": 1.0,
-    "size": 11.19,
-    "spacing": 1.438
+    "size": 13.17,
+    "spacing": 1.222
    }
   }
  ],
  "warnings": [
-  "flagged",
-  "layout_review",
-  "layout_review",
-  "layout_review",
   "layout_review",
   "scan_review"
  ],
@@ -171,11 +161,11 @@
   "paragraphs": 5,
   "segments": 5,
   "characters": 222,
-  "flagged": 3,
+  "flagged": 0,
   "shrunk": 0,
   "overflow": 0
  },
- "render_md5": "07000003a893be8381cabd1acfcd0fba",
+ "render_md5": "0ae15c2fca3066ffe35c1b437cafd608",
  "files": [
   "translated.pdf"
  ]

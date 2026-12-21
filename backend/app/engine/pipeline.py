@@ -295,7 +295,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         from .sv_layout import shrink_to_fit            # Swedish / French / Turkish only: slightly smaller type before giving up on a block
         shrink_to_fit(model)
     if adv_translation:
-        from .layout_regions import preflight, completeness
+        from .layout_regions import completeness
+        from .tr_layout import preflight                 # blocks grow to fit before they are ever deferred
         for message in preflight(model)+completeness(model):
             warnings.append({"type":"layout_review","message":message})
         flagged = sum(bool(p.flags) for p in model.paragraphs())

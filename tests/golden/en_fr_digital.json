@@ -12,9 +12,7 @@
    ],
    "source": "LEASE AGREEMENT",
    "target": "CONTRAT DE BAIL",
-   "flags": [
-    "Type reduced to 85 % to fit the original box"
-   ],
+   "flags": [],
    "translate": true,
    "fit": {
     "baseline": 150.0,
@@ -22,14 +20,14 @@
      50.0,
      134.9499969482422,
      187.70399475097656,
-     154.165
+     154.9
     ],
     "indent": 0.0,
     "lines": 1,
     "overflow": false,
     "scale": 1.0,
-    "size": 11.9,
-    "spacing": 1.435
+    "size": 14.0,
+    "spacing": 1.22
    }
   },
   {
@@ -44,24 +42,22 @@
    ],
    "source": "The parties agree as follows.",
    "target": "Les parties conviennent de ce qui suit.",
-   "flags": [
-    "Type reduced to 75 % to fit the original box"
-   ],
+   "flags": [],
    "translate": true,
    "fit": {
-    "baseline": 198.9,
+    "baseline": 200.0,
     "box": [
      50.0,
      188.1750030517578,
      190.61297607421875,
-     201.7875030517578
+     217.26999999999998
     ],
     "indent": 0.0,
-    "lines": 1,
+    "lines": 2,
     "overflow": false,
     "scale": 1.0,
-    "size": 8.25,
-    "spacing": 1.627
+    "size": 11.0,
+    "spacing": 1.22
    }
   },
   {
@@ -76,9 +72,7 @@
    ],
    "source": "The tenant pays a monthly rent of 1,234.56 euro to the landlord.",
    "target": "Le locataire paie mensuellement un loyer de 1,234.56 euros au bailleur.",
-   "flags": [
-    "Type reduced to 85 % to fit the original box"
-   ],
+   "flags": [],
    "translate": true,
    "fit": {
     "baseline": 250.0,
@@ -86,14 +80,14 @@
      50.0,
      238.1750030517578,
      360.62896728515625,
-     253.2725
+     267.27000000000004
     ],
     "indent": 0.0,
-    "lines": 1,
+    "lines": 2,
     "overflow": false,
     "scale": 1.0,
-    "size": 9.35,
-    "spacing": 1.435
+    "size": 11.0,
+    "spacing": 1.22
    }
   },
   {
@@ -108,9 +102,7 @@
    ],
    "source": "The landlord maintains the premises and remedies defects within 14 days.",
    "target": "Le bailleur entretient le logement et corrige les défauts sous 14 jours.",
-   "flags": [
-    "Type reduced to 85 % to fit the original box"
-   ],
+   "flags": [],
    "translate": true,
    "fit": {
     "baseline": 300.0,
@@ -118,14 +110,14 @@
      50.0,
      288.17498779296875,
      411.31695556640625,
-     303.2725
+     303.85
     ],
     "indent": 0.0,
     "lines": 1,
     "overflow": false,
     "scale": 1.0,
-    "size": 9.35,
-    "spacing": 1.435
+    "size": 11.0,
+    "spacing": 1.22
    }
   },
   {
@@ -140,9 +132,7 @@
    ],
    "source": "Article 4.1.2 remains unchanged.",
    "target": "Article 4.1.2 reste inchangé.",
-   "flags": [
-    "Type reduced to 85 % to fit the original box"
-   ],
+   "flags": [],
    "translate": true,
    "fit": {
     "baseline": 350.0,
@@ -150,36 +140,29 @@
      50.0,
      338.17498779296875,
      210.79795837402344,
-     353.2725
+     353.85
     ],
     "indent": 0.0,
     "lines": 1,
     "overflow": false,
     "scale": 1.0,
-    "size": 9.35,
-    "spacing": 1.435
+    "size": 11.0,
+    "spacing": 1.22
    }
   }
  ],
- "warnings": [
-  "flagged",
-  "layout_review",
-  "layout_review",
-  "layout_review",
-  "layout_review",
-  "layout_review"
- ],
+ "warnings": [],
  "stats": {
   "pages": 1,
   "scanned_pages": 0,
   "paragraphs": 5,
   "segments": 5,
   "characters": 206,
-  "flagged": 5,
+  "flagged": 0,
   "shrunk": 0,
   "overflow": 0
  },
- "render_md5": "9fd2e8b26e55244fbd7b0ffc9c679f16",
+ "render_md5": "036d84bec9b0581a70d5079c61bac5b3",
  "files": [
   "translated.pdf"
  ]

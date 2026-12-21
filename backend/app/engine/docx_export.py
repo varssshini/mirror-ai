@@ -210,13 +210,13 @@ def _rich_items(p, page_h: float) -> list[_Item]:
     return items
 
 
-def _plan_like_pdf(p, text: str, pm, advanced_pair: bool):
-    """The plan the PDF was typeset with: advanced language pairs use dutch_layout, the rest plan_paragraph.
-    Word must start from the same lines, size and pitch as the PDF or its layout drifts from it."""
+def _plan_like_pdf(p, text: str, pm, advanced_pair: bool, planner=None):
+    """The plan the PDF was typeset with: advanced language pairs use dutch_layout (Turkish its own, tr_layout), the
+    rest plan_paragraph. Word must start from the same lines, size and pitch as the PDF or its layout drifts from it."""
     if advanced_pair:
         from .dutch_layout import plan as dutch_plan
         try:
-            return dutch_plan(p, text, pm)
+            return (planner or dutch_plan)(p, text, pm)
         except ValueError:
             pass            # the PDF refuses such a block; Word still gets a best-effort plan
     return plan_paragraph(p, text)
@@ -413,6 +413,8 @@ def _end_section(body, width: float, height: float) -> None:
 def export_docx(model: DocModel, clean_path: str, out_path: str, title: str = "") -> None:
     from ..languages.features import advanced
     advanced_pair = advanced(model.source_lang, model.target_lang)
+    from .tr_layout import planner_for
+    pdf_planner = planner_for(model)
     clean = pymupdf.open(clean_path)
     doc = Document()
     body = doc.element.body
@@ -457,7 +459,7 @@ def export_docx(model: DocModel, clean_path: str, out_path: str, title: str = ""
                 items.extend(_rich_items(p, pm.height))
                 continue
             text = paragraph_text(p, True)
-            items.append(_Item(p, text, _plan_like_pdf(p, text, pm, advanced_pair)))
+            items.append(_Item(p, text, _plan_like_pdf(p, text, pm, advanced_pair, pdf_planner)))
         for xml in _page_flow(items, 1.0, pm.width):
             body.append(parse_xml(xml))
         if mixed and idx < len(model.pages) - 1:
