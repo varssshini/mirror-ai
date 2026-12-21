@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import re
+from html.parser import HTMLParser
 from xml.sax.saxutils import escape
 
 import pymupdf
@@ -20,11 +21,13 @@ from docx.oxml import parse_xml
 from docx.shared import Emu, Pt
 
 from .model import DocModel, retyped
-from .typeset import paragraph_text, plan_paragraph
+from .typeset import BASE14, _font, paragraph_text, plan_paragraph
 
 W_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 WP_NS = 'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'
 FAMILY_FONT = {"serif": "Times New Roman", "sans": "Arial", "mono": "Courier New"}
+SLACK_PT = 1.0          # extra width for centred / right-aligned text (their edges must stay put)
+JUSTIFY_DRIFT = 4.0     # how far a justified paragraph's right edge may move to keep the PDF's line breaks
 JC = {"left": "left", "center": "center", "right": "right", "justify": "both"}
 
 
@@ -58,6 +61,10 @@ def _run_xml(text, font, size, bold, italic, color, script="") -> str:
         rpr.append("<w:i/><w:iCs/>")
     rpr.append(f'<w:color w:val="{color:06X}"/>')
     hs = max(2, int(round(size * 2)))
+    # Word only knows half-point sizes: scale the glyph width so the text is as wide as in the PDF
+    wscale = int(round(100.0 * size / (hs / 2.0)))
+    if wscale != 100 and 50 <= wscale <= 200:
+        rpr.append(f'<w:w w:val="{wscale}"/>')
     rpr.append(f'<w:sz w:val="{hs}"/><w:szCs w:val="{hs}"/>')
     if script:
         rpr.append(f'<w:vertAlign w:val="{"superscript" if script == "sup" else "subscript"}"/>')
@@ -67,9 +74,9 @@ def _run_xml(text, font, size, bold, italic, color, script="") -> str:
 class _Item:
     """One paragraph placed on a page, with the geometry Word needs."""
 
-    def __init__(self, p, text: str):
+    def __init__(self, p, text: str, plan=None):
         self.p, self.text = p, text
-        plan = plan_paragraph(p, text)
+        plan = plan or plan_paragraph(p, text)
         self.plan = plan
         self.fs = plan.fs
         self.nlines = max(1, len(plan.lines))
@@ -81,20 +88,162 @@ class _Item:
         self.left = min(plan.x_first, plan.x_rest)
         self.right = plan.right
 
+    def wrap_window(self):
+        """(lo, hi): any right edge in [lo, hi) gives the PDF's line breaks under the typesetter's own text
+        measure. lo = the widest line; hi = the first point where a line could take the next word.
+        hi is None for a one-line paragraph (nothing to push to the next line)."""
+        pl = self.plan
+        lo, hi = 0.0, None
+        for k, (line, w) in enumerate(pl.lines):
+            x = pl.x_first if k == 0 else pl.x_rest
+            lo = max(lo, x + w)
+            if k + 1 < len(pl.lines):
+                nxt = x + w + pl.space + pl.lines[k + 1][0][0][1]
+                hi = nxt if hi is None else min(hi, nxt)
+        return lo, hi
+
+
+class _RichText(HTMLParser):
+    """The editor's HTML -> the <b>/<i> mini markup the typesetter understands; '\n' marks a hard line break."""
+
+    BLOCKS = ("p", "div", "li")
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out: list[str] = []
+        self.stack: list[tuple[str, bool, bool]] = []
+        self.b = self.i = False       # what is currently open in self.out
+
+    def _want(self):
+        return any(b for _, b, _ in self.stack), any(i for _, _, i in self.stack)
+
+    def _sync(self, want_b, want_i):
+        if self.b and not want_b:
+            self.out.append("</b>"); self.b = False
+        if self.i and not want_i:
+            self.out.append("</i>"); self.i = False
+        if want_b and not self.b:
+            self.out.append("<b>"); self.b = True
+        if want_i and not self.i:
+            self.out.append("<i>"); self.i = True
+
+    def _nl(self):
+        self._sync(False, False)
+        self.out.append("\n")
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "br":
+            self._nl()
+            return
+        style = dict(attrs).get("style") or ""
+        bold = tag in ("b", "strong") or bool(re.search(r"font-weight:\s*(bold|[6-9]00)", style))
+        ital = tag in ("i", "em") or "font-style:italic" in style.replace(" ", "")
+        if tag in self.BLOCKS and self.out and not self._at_line_start():
+            self._nl()
+        if tag == "li":
+            self.out.append("• ")
+        self.stack.append((tag, bold, ital))
+
+    def handle_endtag(self, tag):
+        for k in range(len(self.stack) - 1, -1, -1):
+            if self.stack[k][0] == tag:
+                del self.stack[k:]
+                break
+        if tag in self.BLOCKS and not self._at_line_start():
+            self._nl()
+
+    def handle_data(self, data):
+        if data:
+            self._sync(*self._want())
+            self.out.append(data)
+
+    def _at_line_start(self):
+        for t in reversed(self.out):
+            if t in ("<b>", "</b>", "<i>", "</i>"):
+                continue
+            return t.endswith("\n")
+        return True
+
+    def text(self) -> str:
+        self._sync(False, False)
+        return "".join(self.out).rstrip("\n")
+
+
+def _rich_markup(html: str) -> str:
+    p = _RichText()
+    p.feed(html)
+    p.close()
+    return p.text()
+
+
+def _rich_items(p, page_h: float) -> list[_Item]:
+    """An editor block as paragraphs with exactly what the PDF draws: the block's own size, line height,
+    hanging/first-line indent, colour and bold/italic. The text starts at the top of its box; each hard line
+    break (Enter / <br>) starts a new paragraph so it is kept in Word."""
+    from copy import copy
+
+    d = p.rich
+    x0, y0, x1, y1 = d["box"]
+    fs, pitch = float(d["size"]), float(d["size"]) * float(d["spacing"])
+    indent = float(d.get("indent", 0) or 0)
+    base = BASE14[(d["family"], bool(d["bold"]), bool(d["italic"]))]
+    font = _font(base)
+    # first baseline below the top of a CSS line box of height `pitch`
+    b0 = (pitch - (font.ascender - font.descender) * fs) / 2 + font.ascender * fs
+    items: list[_Item] = []
+    y = y0
+    for k, chunk in enumerate(_rich_markup(d["html"]).split("\n")):
+        if not chunk.strip():
+            y += pitch
+            continue
+        q = copy(p)
+        left = x0 if (k == 0 or indent >= 0) else x0 - indent     # after a line break only the hanging block indent stays
+        q.bbox = (left, y, x1, max(y1, y + pitch))
+        q.avail = (left, y, x1, max(page_h, y + pitch))
+        q.family, q.size, q.align, q.pitch = d["family"], fs, d["align"], pitch
+        q.bold, q.italic, q.color = bool(d["bold"]), bool(d["italic"]), d["color"]
+        q.indent = indent if k == 0 else 0.0
+        q.lines = [{"baseline": y + b0}, {"baseline": y + b0 + pitch}]   # two entries: tells the planner the pitch is real
+        it = _Item(q, chunk)
+        items.append(it)
+        y += it.nlines * it.pitch
+    return items
+
+
+def _plan_like_pdf(p, text: str, pm, advanced_pair: bool):
+    """The plan the PDF was typeset with: advanced language pairs use dutch_layout, the rest plan_paragraph.
+    Word must start from the same lines, size and pitch as the PDF or its layout drifts from it."""
+    if advanced_pair:
+        from .dutch_layout import plan as dutch_plan
+        try:
+            return dutch_plan(p, text, pm)
+        except ValueError:
+            pass            # the PDF refuses such a block; Word still gets a best-effort plan
+    return plan_paragraph(p, text)
+
 
 def _flow_paragraph(it: _Item, before: float, cont_left: float, cont_right: float) -> str:
     """An ordinary Word paragraph (no frame) inside a container spanning cont_left..cont_right (pt)."""
     p, plan = it.p, it.plan
     left, right = it.left, it.right
-    # Word measures text slightly differently: a little slack keeps the same line breaks.
-    slack = (right - left) * 0.02 + 1.5
+    # Word measures text a little differently from the typesetter, so the right edge is not simply the PDF's:
+    # it is put in the middle of the range that yields the same line breaks, which tolerates the most error.
     if p.align == "right":
-        left -= slack
+        left -= SLACK_PT
     elif p.align == "center":
-        left -= slack / 2
-        right += slack / 2
-    else:
-        right += slack
+        left -= SLACK_PT / 2
+        right += SLACK_PT / 2
+    elif it.plan.lines:
+        lo, hi = it.wrap_window()
+        if hi is None:                              # one line: just make sure it never wraps
+            target = max(right, lo + 0.02 * (lo - left) + 2.0)
+        elif hi - lo > 0.5:
+            target = (lo + hi) / 2
+        else:
+            target = right
+        if p.align == "justify":                    # justified lines are stretched to the right edge: keep it close
+            target = min(max(target, right - JUSTIFY_DRIFT), right + JUSTIFY_DRIFT)
+        right = max(right, target) if hi is None else target
     left, right = max(left, cont_left), min(right, cont_right)
     ind_left = left - cont_left
     first = plan.x_first - plan.x_rest
@@ -111,8 +260,8 @@ def _flow_paragraph(it: _Item, before: float, cont_left: float, cont_right: floa
     )
     font = FAMILY_FONT.get(p.family, "Times New Roman")
     # keep spaced French punctuation with its word (Word wraps on normal spaces)
-    text = re.sub(r"([«“„¿¡])\s+", lambda m: m.group(1) + " ", it.text)
-    text = re.sub(r"\s+([»”:;!?%])", lambda m: " " + m.group(1), text)
+    text = re.sub(r"([«“„¿¡])\s+", lambda m: m.group(1) + "\u00a0", it.text)
+    text = re.sub(r"\s+([»”:;!?%])", lambda m: "\u00a0" + m.group(1), text)
     runs = "".join(_run_xml(t, font, it.fs, b, i, p.color, sc) for t, b, i, sc in _runs(text, p.bold, p.italic))
     return f'<w:p {W_NS}>{ppr}{runs}</w:p>'
 
@@ -242,7 +391,28 @@ def _anchor_background(run, image_bytes: bytes, width_pt: float, height_pt: floa
     inline.getparent().replace(inline, anchor)
 
 
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+
+def _end_section(body, width: float, height: float) -> None:
+    """Close the page's section (next page) in the page's last paragraph, with the page's own size."""
+    last = body[-1]
+    if not last.tag.endswith("}p"):
+        last = parse_xml(_spacer(1.0)[0])
+        body.append(last)
+    ppr = last.find(f"{W}pPr")
+    if ppr is None:
+        ppr = parse_xml(f"<w:pPr {W_NS}/>")
+        last.insert(0, ppr)
+    ppr.append(parse_xml(
+        f'<w:sectPr {W_NS}><w:pgSz w:w="{_tw(width)}" w:h="{_tw(height)}"/>'
+        f'<w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/>'
+        f'<w:cols w:space="720"/><w:docGrid w:linePitch="360"/></w:sectPr>'))
+
+
 def export_docx(model: DocModel, clean_path: str, out_path: str, title: str = "") -> None:
+    from ..languages.features import advanced
+    advanced_pair = advanced(model.source_lang, model.target_lang)
     clean = pymupdf.open(clean_path)
     doc = Document()
     body = doc.element.body
@@ -261,6 +431,9 @@ def export_docx(model: DocModel, clean_path: str, out_path: str, title: str = ""
     sect = body.find("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}sectPr")
     if sect is not None:
         body.remove(sect)  # re-added at the end so every page's content precedes it
+    # Scans often have pages of slightly different sizes. Word takes one page size per section, so when the
+    # sizes differ every page gets its own section; text indents are measured against the page's own width.
+    mixed = any(abs(pm.width - first.width) > 0.5 or abs(pm.height - first.height) > 0.5 for pm in model.pages)
 
     for idx, pm in enumerate(model.pages):
         # the page's anchor paragraph first (background picture, page break), then the text as flowing content
@@ -270,7 +443,7 @@ def export_docx(model: DocModel, clean_path: str, out_path: str, title: str = ""
         pf = para.paragraph_format
         pf.space_before = pf.space_after = Pt(0)
         pf.line_spacing = Pt(1)
-        if idx > 0:
+        if idx > 0 and not mixed:         # with per-page sections the section break already starts the page
             pf.page_break_before = True
         _anchor_background(para.add_run(), img, pm.width, pm.height, idx)
 
@@ -281,20 +454,19 @@ def export_docx(model: DocModel, clean_path: str, out_path: str, title: str = ""
             if p.rich is not None:
                 if p.rich.get("deleted"):
                     continue
-                from copy import copy
-                from .rich_editor import plain
-                q = copy(p)
-                d = p.rich
-                q.bbox = q.avail = tuple(d["box"])
-                q.family, q.size, q.align = d["family"], d["size"], d["align"]
-                q.pitch = d["size"] * d["spacing"]
-                q.lines = []
-                q.indent = 0
-                items.append(_Item(q, plain(d["html"])))
+                items.extend(_rich_items(p, pm.height))
                 continue
-            items.append(_Item(p, paragraph_text(p, True)))
+            text = paragraph_text(p, True)
+            items.append(_Item(p, text, _plan_like_pdf(p, text, pm, advanced_pair)))
         for xml in _page_flow(items, 1.0, pm.width):
             body.append(parse_xml(xml))
+        if mixed and idx < len(model.pages) - 1:
+            _end_section(body, pm.width, pm.height)
     if sect is not None:
+        if mixed:
+            last = model.pages[-1]
+            pg = sect.find(f"{W}pgSz")
+            pg.set(f"{W}w", str(_tw(last.width)))
+            pg.set(f"{W}h", str(_tw(last.height)))
         body.append(sect)
     doc.save(out_path)
