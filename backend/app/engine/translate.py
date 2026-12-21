@@ -451,6 +451,9 @@ def translate_segments(segments: list[dict], s: Settings,
     if s.source_lang == "en" and s.target_lang == "fr":  # fr -> en arrives through the source-language profile above
         from ..languages import fr as french_rules
         system += "\n" + french_rules.TO_FRENCH
+    if s.source_lang == "en" and s.target_lang == "tr":  # tr -> en arrives through the source-language profile above
+        from ..languages import tr as turkish_rules
+        system += "\n" + turkish_rules.TO_TURKISH
     validator = nl.validate if dutch and s.provider != "none" else check
     order = {seg["id"]: i for i, seg in enumerate(segments)}
     by_id = {seg["id"]: seg for seg in segments}

@@ -8,7 +8,7 @@ Language-specific translation rules (numbers, dates, prompts) stay in each langu
 Italian is deliberately NOT listed: Italian keeps its locked behaviour.
 """
 
-ADVANCED = {"nl", "pl", "sv", "fr"}
+ADVANCED = {"nl", "pl", "sv", "fr", "tr"}
 
 
 def advanced(src: str, tgt: str) -> bool:

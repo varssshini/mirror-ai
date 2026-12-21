@@ -150,7 +150,7 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
                     continue
                 valid.append(p)
             pm.paragraphs=valid
-        if {"sv", "fr"} & {settings.source_lang, settings.target_lang}:   # Swedish / French only: lines -> paragraphs, descender room
+        if {"sv", "fr", "tr"} & {settings.source_lang, settings.target_lang}:   # Swedish / French / Turkish only: lines -> paragraphs, descender room
             from .sv_layout import prepare as sv_prepare
             warnings.extend({"type": "scan_review", "message": m} for m in sv_prepare(model))
     if note:
@@ -184,6 +184,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     polish_translation = pl.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"
     from ..languages import sv as swedish
     swedish_translation = swedish.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"
+    from ..languages import tr as turkish
+    turkish_translation = turkish.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"
     if adv_translation:
         # Pen marks that OCR misread as text are retired as deleted blocks: never translated or typeset.
         paras = [p for p in model.paragraphs() if not (p.rich and p.rich.get("deleted"))]
@@ -210,10 +212,17 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
                 numeric_flags[p.id] = sv_flags
             except Exception:  # noqa: BLE001
                 ptext, values = protect(p.source, ocr=p.id in scanned_ids)
+        elif turkish_translation:
+            # Turkish <-> English: dates, amounts, percentages and numbers are converted by rule (tr.py)
+            try:
+                ptext, values, tr_flags = turkish.protect(p.source, settings.source_lang, settings.glossary)
+                numeric_flags[p.id] = tr_flags
+            except Exception:  # noqa: BLE001
+                ptext, values = protect(p.source, ocr=p.id in scanned_ids)
         else:
             ptext, values = protect(p.source, ocr=p.id in scanned_ids)
         protected_map[p.id] = (ptext, values)
-        if (polish_translation or swedish_translation) and not needs_translation(ptext):
+        if (polish_translation or swedish_translation or turkish_translation) and not needs_translation(ptext):
             if values:                                   # a block that is only a date or an amount: converted, not translated
                 p.target = restore(ptext, values)
                 p.flags = p.flags + numeric_flags.get(p.id, [])
@@ -265,6 +274,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         p.flags = (p.flags if adv_translation else []) + problems.get(sid, []) + numeric_flags.get(p.id, [])
         if swedish_translation and tr is not None:
             p.flags = p.flags + [f"Check: {m}" for m in swedish.validate(ptext, tr) if m not in problems.get(sid, [])]
+        if turkish_translation and tr is not None:
+            p.flags = p.flags + [f"Check: {m}" for m in turkish.validate(ptext, tr) if m not in problems.get(sid, [])]
         if polish_translation and tr is not None:
             # advisory only: the translation is kept, the reviewer is told what to look at
             p.flags = p.flags + [f"Check: {m}" for m in pl.validate(ptext, tr) if m not in problems.get(sid, [])]
@@ -280,8 +291,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
             if word:
                 p.translate, p.target, p.flags = True, word, []
 
-    if adv_translation and {"sv", "fr"} & {settings.source_lang, settings.target_lang}:
-        from .sv_layout import shrink_to_fit            # Swedish / French only: slightly smaller type before giving up on a block
+    if adv_translation and {"sv", "fr", "tr"} & {settings.source_lang, settings.target_lang}:
+        from .sv_layout import shrink_to_fit            # Swedish / French / Turkish only: slightly smaller type before giving up on a block
         shrink_to_fit(model)
     if adv_translation:
         from .layout_regions import preflight, completeness
