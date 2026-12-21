@@ -268,6 +268,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         if profile and tr:
             tr = profile.clean(tr)
         p.target = restore(tr, values) if tr is not None else None
+        if turkish_translation and p.target:
+            p.target = turkish.tidy(p.target)            # "10%%" -> "10%" (the figure already carries its % sign)
         if polish_translation and tr and settings.target_lang == "pl":
             tr = pl.clean_polish(tr)
             p.target = restore(tr, values)

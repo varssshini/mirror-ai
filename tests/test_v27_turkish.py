@@ -117,6 +117,26 @@ class NumbersBlock(unittest.TestCase):
         self.assertEqual(tr.protect("16.000,00 TL (on altı bin Türk lirası)", "en")[2], [])
 
 
+class DoublePercent(unittest.TestCase):
+    """A percentage placeholder already holds its % sign; Gemini wrote another one ("10%%") on a real job."""
+
+    def test_tidy(self):
+        self.assertEqual(tr.tidy("a rate of 10%% (ten percent), at least 10%% of the rent"), "a rate of 10% (ten percent), at least 10% of the rent")
+        self.assertEqual(tr.tidy("10% and 5 % and 100%"), "10% and 5 % and 100%")
+        self.assertEqual(tr.tidy("10% %"), "10%")
+
+    def test_prompt_tells_the_model(self):
+        self.assertIn("already contains the % sign", tr.PROMPT_RULES)
+
+    def test_a_job_whose_model_repeats_the_percent_sign(self):
+        from app.engine import translate
+        from app.engine.protect import restore
+        p, values, _ = tr.protect("yıllık %10 (on) gecikme faizi", "tr")
+        self.assertEqual(values, ["10%"])
+        model_reply = p.replace("⟦1⟧", "⟦1⟧%") + " (ten percent)"                      # what Gemini did
+        self.assertEqual(tr.tidy(restore(model_reply, values)), "yıllık 10% (on) gecikme faizi (ten percent)")
+
+
 class Rules(unittest.TestCase):
     def conv(self, src, text):
         p, values, flags = tr.protect(text, src)

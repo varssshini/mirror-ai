@@ -22,6 +22,12 @@ def clean(text: str) -> str:
     return text
 
 
+def tidy(text: str) -> str:
+    """After the placeholders are restored: a percentage figure already carries its % sign, so a % the model added
+    after it ("10%%") is dropped. Applied to Turkish <-> English jobs only."""
+    return re.sub(r"%(?:\s*%)+", "%", text)
+
+
 def direction(src: str, tgt: str) -> bool:
     return {src, tgt} == {"tr", "en"}
 
@@ -192,6 +198,8 @@ NUMBERS AND DATES
    English format (1.234,56 becomes 1,234.56; 650.000 TL becomes TRY 650,000; %50 becomes 50%; "01 Temmuz 2026"
    and 01.07.2026 become "July 1, 2026"; 14:30 becomes "2:30 PM"; "6. Kat" becomes "6th" + floor). Copy each
    placeholder exactly once, unchanged, and keep the words around it ("Kat" = floor, "Sokak" = Street).
+   A placeholder that replaced a percentage (%10) already contains the % sign: never write another % or the word
+   "percent" right after it. "%10 (on)" becomes "⟦n⟧ (ten)", not "⟦n⟧% (ten percent)".
 9. Amounts in words: translate the words and make sure they match the figure
    ("16.000,00 TL (on altı bin Türk lirası)" = "TRY 16,000.00 (sixteen thousand Turkish Liras)").
 10. Numbers written twice are translated twice: "1 (bir) yıl" = "1 (one) year";
