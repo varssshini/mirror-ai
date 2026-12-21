@@ -3,8 +3,8 @@
 TO_TURKISH   : English -> Turkish (tr-TR), the prompt supplied by the client, added when the target language is Turkish
 PROMPT_RULES : Turkish -> English, added when the source language is Turkish. NOT supplied by the client: it is the
                client's English -> Turkish prompt turned around (same terms, fixed wordings and fidelity rules).
-Numbers, dates and amounts never reach the AI as text: protect() converts them by rule (prompt rules 8-12) and they
-travel as placeholders already in the target format.
+Numbers, dates, times, ordinals and amounts never reach the AI as text: protect() converts them by rule (prompt rules
+8-12 and the NUMBERS, CURRENCY, DATES AND TIME block) and they travel as placeholders already in the target format.
 """
 import re
 from datetime import date
@@ -190,12 +190,34 @@ FIXED WORDING FOR REPEATED CLAUSES (use exactly)
 NUMBERS AND DATES
 8. Numbers, amounts, percentages and dates are replaced by placeholders such as ⟦3⟧ that are already in the
    English format (1.234,56 becomes 1,234.56; 650.000 TL becomes TRY 650,000; %50 becomes 50%; "01 Temmuz 2026"
-   becomes "July 1, 2026"; a numeric date becomes MM/DD/YYYY). Copy each placeholder exactly once, unchanged.
+   and 01.07.2026 become "July 1, 2026"; 14:30 becomes "2:30 PM"; "6. Kat" becomes "6th" + floor). Copy each
+   placeholder exactly once, unchanged, and keep the words around it ("Kat" = floor, "Sokak" = Street).
 9. Amounts in words: translate the words and make sure they match the figure
    ("16.000,00 TL (on altı bin Türk lirası)" = "TRY 16,000.00 (sixteen thousand Turkish Liras)").
 10. Numbers written twice are translated twice: "1 (bir) yıl" = "1 (one) year";
     "5'inci (beşinci)" = "5th (fifth)".
 11. Law references: "Türk Borçlar Kanunu m.344" = "Turkish Code of Obligations, Article 344".
+
+NUMBERS, CURRENCY, DATES AND TIME (Turkish source)
+- Period = thousands separator, comma = decimal: 650.000 TL = TRY 650,000; 16.000,00 = 16,000.00.
+  A period directly after a number is an ordinal: "6. Kat" = 6th floor, "2754. Sokak" = 2754th
+  Street.
+- Percent: %50 = 50%. milyon = million, milyar = billion, trilyon = trillion.
+- TL / ₺ = TRY. Keep the currency; never convert it. The sign ₺ is often misread as the digit 6
+  (616.000,00 for ₺16.000,00): always check the amount against the amount in words and against
+  other mentions of it.
+- Amounts in words written as one joined word (OnAltıBinTürkLirası) must be split and translated
+  ("Sixteen Thousand Turkish Lira") and must match the figure.
+- KDV dahil = VAT included; KDV hariç / +KDV = excluding VAT.
+- Numbers written twice are translated twice: "1 (bir) yıl" = "1 (one) year".
+- Numeric dates are day.month.year: 01.07.2026 = July 1, 2026. A handwritten 12/11/2025 =
+  November 12, 2025. Date ranges: "01.01.2026 – 31.12.2026" = "January 1, 2026 – December 31, 2026".
+- Months: Ocak January, Şubat February, Mart March, Nisan April, Mayıs May, Haziran June,
+  Temmuz July, Ağustos August, Eylül September, Ekim October, Kasım November, Aralık December.
+- Time: use 2:30 PM style for 14:30 / 14.30. Vague times (akşamına kadar) stay vague ("until the
+  evening"); never invent an hour. TSİ = Turkey Time (UTC+3).
+- Keep metric units (87,35 m² = 87.35 m²). Translate floors as written (1. kat = 1st floor).
+- Never group years, phone numbers, ID numbers, IBANs or room codes.
 
 NAMES AND IDENTIFIERS
 12. Keep person names, company names (Ltd. Şti., A.Ş., Inc., Ltd.), brand names, and
@@ -252,10 +274,16 @@ _COMMON = [r"https?://\S+|www\.\S+", r"[\w.+-]+@[\w-]+\.[\w.-]+", r"_{2,}|\.{4,}
 _IDS = [r"\bTR\d{2}(?:[ ]?\d{4}){5}[ ]?\d{2}\b",                      # IBAN
         r"(?<![\d/.-])(?:\+\d{1,3}|\b0)[\d ()-]{8,}\d",                # phone numbers
         r"\b\d{10,11}\b"]                                              # T.C. Kimlik No / Vergi No
+_ORD_NOUNS = "|".join(_ci(w) for w in ("kat", "sokak", "cadde", "bulvar", "daire", "bölüm", "sınıf", "blok", "yıl",
+                                          "gün", "ay", "hafta", "dönem", "noterliği", "noter", "mahkeme", "sulh", "asliye",
+                                          "ihtiyari", "icra", "bağımsız"))
 _RX = {
     "tr": re.compile("|".join(_COMMON + [
         r"(?P<num>(?<![\d./-])\d{1,2}[./-]\d{1,2}[./-]\d{4}(?![\d/]))",
         rf"(?P<txt>\b\d{{1,2}}\s+(?:{_TR_M})\s+\d{{4}})",
+        rf"(?P<tp>\b{_ci('saat')}\s+)(?P<tq>(?:[01]?\d|2[0-3])\.[0-5]\d)(?![\d.,:])",   # saat 14.30
+        r"(?P<tm>(?<![\d:.,])(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:]))",                    # 14:30
+        rf"(?P<od>(?<![\d.,/-])\d{{1,4}})\.(?=\s+(?:{_ORD_NOUNS})(?![\w]))",           # 6. Kat
     ] + _IDS + [
         rf"(?P<ca>{A_TR})\s*(?P<cb>TRY|TL|₺|USD|EUR|GBP|\$|€|£)(?![\w])",
         rf"(?<![A-Za-z])(?P<cc>TRY|TL|₺|USD|EUR|GBP|\$|€|£)\s*(?P<cd>{A_TR})(?![\d.,]\d)",
@@ -339,10 +367,59 @@ def _en_date(m: int, d: int, y: int) -> str:
     return f"{EN_MONTHS[m - 1]} {d}, {y}"
 
 
+_NUM_WORDS = {"sıfır": 0, "bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8, "dokuz": 9,
+              "on": 10, "yirmi": 20, "otuz": 30, "kırk": 40, "elli": 50, "altmış": 60, "yetmiş": 70, "seksen": 80,
+              "doksan": 90}
+_NUM_RX = re.compile("|".join(sorted(list(_NUM_WORDS) + ["yüz", "bin", "milyon", "milyar"], key=len, reverse=True)))
+
+
+def words_to_int(words: str):
+    """Turkish amount in words (also one joined word: OnAltıBinTürkLirası) -> integer lira, or None if not understood."""
+    w = re.sub(r"(?<=[a-zçğıöşü])(?=[A-ZÇĞİÖŞÜ])", " ", words.strip())          # split OnAltıBin... on its capitals
+    w = _tr_lower(w)
+    w = re.split(r"lira|kuruş", w)[0] if re.search(r"lira|kuruş", w) else w         # the lira part only
+    w = re.sub(r"türk|tl\b|yalnızca|yalnız|[^a-zçğıöşü]", "", w)
+    if not w:
+        return None
+    total = cur = pos = 0
+    while pos < len(w):
+        m = _NUM_RX.match(w, pos)
+        if not m:
+            return None
+        word, pos = m.group(), m.end()
+        if word in _NUM_WORDS:
+            cur += _NUM_WORDS[word]
+        elif word == "yüz":
+            cur = (cur or 1) * 100
+        else:
+            total += (cur or 1) * {"bin": 10**3, "milyon": 10**6, "milyar": 10**9}[word]
+            cur = 0
+    return total + cur
+
+
+_AMOUNT_WORDS = re.compile(
+    rf"(?:(?P<a>{A_TR})\s*(?:TL|₺|TRY)|(?:TL|₺|TRY)\s*(?P<b>{A_TR}))\s*\((?P<w>[^()\n]{{3,120}})\)", re.I)
+
+
+def amount_flags(text: str) -> list[str]:
+    """A figure that disagrees with the amount in words next to it (₺16.000,00 misread as 616.000,00 ...)."""
+    out = []
+    for m in _AMOUNT_WORDS.finditer(text):
+        raw = m.group("a") or m.group("b")
+        p = _parse(raw, "tr")
+        want = words_to_int(m.group("w"))
+        if p is None or want is None:
+            continue
+        if int(p[0]) != want:
+            out.append(f"Amount in figures ({raw}) does not match the amount in words ({m.group('w').strip()}): "
+                       "the sign ₺ is often misread as the digit 6 - check the source")
+    return out
+
+
 def protect(text: str, src: str, glossary=None):
     """-> (text with ⟦n⟧ tokens, values, flags). Same contract as languages.sv.protect."""
     values: list[str] = []
-    flags: list[str] = []
+    flags: list[str] = amount_flags(text) if src == "tr" else []
 
     def token(v: str) -> str:
         values.append(v)
@@ -364,9 +441,17 @@ def protect(text: str, src: str, glossary=None):
         if g.get("num"):
             d, mo, y = (int(x) for x in re.split(r"[./-]", v))
             if _valid(d, mo, y):
-                return token(f"{mo:02d}/{d:02d}/{y}")                 # US numeric order
+                return token(_en_date(mo, d, y))                      # 01.07.2026 -> July 1, 2026
             flags.append("Numeric date is not valid day.month.year; preserved as written: " + v)
             return token(v)
+        if g.get("tm") or g.get("tq"):
+            h, mi = (int(x) for x in re.split(r"[:.]", g.get("tm") or g["tq"]))
+            t = f"{h % 12 or 12}:{mi:02d} {'PM' if h >= 12 else 'AM'}"
+            return (g["tp"] if g.get("tq") else "") + token(t)
+        if g.get("od"):
+            n = int(g["od"])
+            suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+            return token(f"{n}{suffix}")
         if g.get("txt"):
             d, mo, y = re.match(r"(\d{1,2})\s+(\S+)\s+(\d{4})", v).groups()
             mi = _TR_IDX.get(_tr_lower(mo))

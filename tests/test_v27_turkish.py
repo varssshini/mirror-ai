@@ -86,6 +86,37 @@ class Prompts(unittest.TestCase):
         self.assertNotIn(tr.TO_TURKISH, p)
 
 
+class NumbersBlock(unittest.TestCase):
+    """The client's NUMBERS, CURRENCY, DATES AND TIME block is in the Turkish -> English prompt, and the code agrees."""
+
+    def test_block_is_in_the_prompt_next_to_the_existing_rules(self):
+        p = tr.PROMPT_RULES
+        for part in ("NUMBERS, CURRENCY, DATES AND TIME (Turkish source)", "OnAltıBinTürkLirası",
+                     "Sixteen Thousand Turkish Lira", "KDV dahil = VAT included", "2:30 PM style", "TSİ = Turkey Time (UTC+3)",
+                     "Never group years, phone numbers, ID numbers, IBANs or room codes.",
+                     "NAMES AND IDENTIFIERS", "FIXED WORDING FOR REPEATED CLAUSES"):
+            self.assertIn(part, p)
+        self.assertNotIn("MM/DD/YYYY", p)                     # no rule contradicts the block
+        self.assertNotIn("MM/DD/YYYY", tr.__doc__)
+
+    def test_amount_in_words(self):
+        self.assertEqual(tr.words_to_int("on altı bin Türk lirası"), 16000)
+        self.assertEqual(tr.words_to_int("OnAltıBinTürkLirası"), 16000)
+        self.assertEqual(tr.words_to_int("BirMilyonİkiYüzElliBinTürkLirası"), 1250000)
+        self.assertEqual(tr.words_to_int("yüz yirmi beş"), 125)
+        self.assertIsNone(tr.words_to_int("not a number"))
+
+    def test_a_figure_that_disagrees_with_its_words_is_flagged(self):
+        ok = tr.protect("16.000,00 TL (on altı bin Türk lirası)", "tr")[2]
+        self.assertEqual(ok, [])
+        self.assertEqual(tr.protect("₺16.000,00 (OnAltıBinTürkLirası)", "tr")[2], [])
+        bad = tr.protect("616.000,00 TL (OnAltıBinTürkLirası)", "tr")[2]            # ₺ read as 6
+        self.assertEqual(len(bad), 1)
+        self.assertIn("616.000,00", bad[0])
+        self.assertEqual(tr.protect("650.000 TL (yazıyla anlaşılmaz)", "tr")[2], [])   # not understood: no false alarm
+        self.assertEqual(tr.protect("16.000,00 TL (on altı bin Türk lirası)", "en")[2], [])
+
+
 class Rules(unittest.TestCase):
     def conv(self, src, text):
         p, values, flags = tr.protect(text, src)
@@ -120,13 +151,24 @@ class Rules(unittest.TestCase):
             "01 Temmuz 2026": "July 1, 2026",
             "1 MAYIS 2026": "May 1, 2026",               # capitals: I is dotless
             "15 Ağustos 2026": "August 15, 2026",
-            "01.07.2026": "07/01/2026",                  # DD.MM.YYYY -> MM/DD/YYYY
-            "1/7/2026": "07/01/2026",
-            "31-12-2025": "12/31/2025",
+            "01.07.2026": "July 1, 2026",                # DD.MM.YYYY -> month name (client rule)
+            "1/7/2026": "July 1, 2026",
+            "31-12-2025": "December 31, 2025",
+            "12/11/2025": "November 12, 2025",           # handwritten day/month
+            "01.01.2026 – 31.12.2026": "January 1, 2026 – December 31, 2026",
             "2.500 €": "EUR 2,500",
             "87,35 m²": "87.35 m²",
             "Madde 5.2": "Madde 5.2",
-            "saat 14:30": "saat 14:30",
+            "saat 14:30": "saat 2:30 PM",
+            "Saat 14.30": "Saat 2:30 PM",
+            "00:15": "12:15 AM",
+            "12:00": "12:00 PM",
+            "6. Kat": "6th Kat",                         # an ordinal period: 6th floor
+            "2754. Sokak": "2754th Sokak",
+            "21. Sokak": "21st Sokak",
+            "12. Kat": "12th Kat",
+            "1. KİRACI sorumludur": "1. KİRACI sorumludur",   # a list marker is not an ordinal
+            "akşamına kadar": "akşamına kadar",          # vague times stay vague
             "Tel 0212 555 12 34": "Tel 0212 555 12 34",
         }
         for src_text, want in cases.items():
@@ -141,7 +183,7 @@ class Rules(unittest.TestCase):
         self.assertTrue(flags)
 
     def test_a_date_is_not_taken_for_a_phone_number(self):
-        self.assertEqual(self.conv("tr", "01-07-2026")[0], "07/01/2026")
+        self.assertEqual(self.conv("tr", "01-07-2026")[0], "July 1, 2026")
 
     def test_digits_the_model_invents_are_reported(self):
         p, values, _ = tr.protect("Kira ⟦1⟧", "tr")
