@@ -172,6 +172,10 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
                          "run OCR again, then upload the searchable PDF.")
     model.retype_all = settings.provider == "none"
 
+    if settings.source_lang == "tr" and settings.provider != "none":   # Turkish OCR repair, before protection
+        from .tr_repair import repair_model
+        warnings.extend(repair_model(model))
+
     # ---- translation, de-duplicated (headers/footers repeat on every page)
     paras = [p for p in model.paragraphs() if p.translate]
     scanned_ids = {p.id for pm in model.pages if pm.kind == "scanned" for p in pm.paragraphs}

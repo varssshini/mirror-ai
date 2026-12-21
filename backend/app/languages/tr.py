@@ -9,12 +9,66 @@ Numbers, dates, times, ordinals and amounts never reach the AI as text: protect(
 import re
 from datetime import date
 
-GLOSSARY: dict = {}        # the term list is part of the prompt; sending it twice would only cost tokens
+_STRICT = {
+    "Kiracı": "Tenant", "Kiralayan": "Landlord", "Kiralanan": "Leased Premises", "Kira Bedeli": "Rent Amount",
+    "Depozito": "Security Deposit", "Tahliye": "Eviction", "Temerrüt": "Default", "Muacceliyet": "Acceleration",
+    "Fesih": "Termination", "İflas": "Bankruptcy", "Gabin": "Lesion", "Uyarlama Yasağı": "Prohibition of Adaptation",
+    "Damga Vergisi": "Stamp Duty", "Ortak Kullanım Yerleri": "Common Areas", "İşletme Gideri": "Operating Expenses",
+    "İş Merkezi": "Business Center",
+}
+# standard lease headings: one English title, used in the table of contents and in the text alike
+HEADINGS = {
+    "Taraflar": "Parties", "Tanımlar": "Definitions", "Sözleşmenin Konusu": "Subject of the Agreement",
+    "Kiralananın Tanımı": "Description of the Leased Premises", "Kira Süresi": "Lease Term",
+    "Kira Bedeli ve Ödeme Şekli": "Rent Amount and Method of Payment", "Kira Artışı": "Rent Increase",
+    "Depozito": "Security Deposit", "Güvence Bedeli": "Security Deposit",
+    "Kiralananın Teslimi": "Delivery of the Leased Premises",
+    "Kullanım Amacı": "Purpose of Use", "Kiralananın Kullanımı": "Use of the Leased Premises",
+    "Kiralananın Devri, Alt Kira": "Assignment of the Leased Premises, Subleasing",
+    "Kiralananın Devri ve Alt Kira": "Assignment of the Leased Premises, Subleasing",
+    "Devir ve Alt Kira": "Assignment and Subleasing",
+    "Bakım ve Onarım": "Maintenance and Repair", "Tadilat ve Değişiklikler": "Alterations and Modifications",
+    "Ortak Giderler": "Common Expenses", "İşletme Giderleri": "Operating Expenses",
+    "Vergi, Resim ve Harçlar": "Taxes, Duties and Fees", "Sigorta": "Insurance",
+    "Kiracının Yükümlülükleri": "Obligations of the Tenant", "Kiralayanın Yükümlülükleri": "Obligations of the Landlord",
+    "Temerrüt ve Muacceliyet": "Default and Acceleration", "Fesih": "Termination",
+    "Sözleşmenin Feshi": "Termination of the Agreement", "Tahliye": "Eviction",
+    "Kiralananın İadesi": "Return of the Leased Premises", "Tebligat": "Notices", "Tebligat Adresleri": "Notice Addresses",
+    "Uyuşmazlıkların Çözümü": "Dispute Resolution", "Yetkili Mahkeme": "Competent Court",
+    "Gabin ve Uyarlama Yasağı": "Lesion and Prohibition of Adaptation", "Damga Vergisi": "Stamp Duty",
+    "Yürürlük": "Entry into Force", "Çeşitli Hükümler": "Miscellaneous Provisions", "Son Hükümler": "Final Provisions",
+    "Özel Şartlar": "Special Conditions", "Genel Şartlar": "General Conditions", "Ekler": "Annexes",
+}
+
+
+def _upper(s: str) -> str:
+    return s.replace("i", "İ").replace("ı", "I").upper()
+
+
+GLOSSARY: dict = {}
+for _src, _dst in {**_STRICT, **HEADINGS}.items():
+    GLOSSARY[_src] = _dst
+    GLOSSARY[_upper(_src)] = _dst.upper() if _src in HEADINGS else _dst
 SINGLE_WORDS: dict = {}
 
 
+WARNINGS: list = []
+
+
 def prepare(src, dst):
-    """The text layer of the file is translated as it is."""
+    """Fresh Turkish OCR (tur+eng) for scanned pages whose text layer is damaged. Never blocks a job: without
+    Tesseract or tur.traineddata the existing text layer is used and the reason is reported."""
+    import os
+    WARNINGS.clear()
+    if os.environ.get("MIRROR_TR_REREAD", "1") == "0":
+        return ""
+    from ..engine import tr_ocr
+    try:
+        return tr_ocr.reread(src, dst)
+    except tr_ocr.OcrUnavailable as e:
+        WARNINGS.append(str(e))
+    except Exception as e:  # noqa: BLE001
+        WARNINGS.append(f"Turkish OCR could not run ({type(e).__name__}); the existing text layer was used.")
     return ""
 
 
@@ -159,10 +213,10 @@ DO NOT CORRECT THE SOURCE
 TERMS (use consistently)
 KİRALAYAN = LANDLORD (KİRAYA VEREN is also LANDLORD; whichever the document uses, use the single English term
 "Landlord" in the whole document); KİRACI = Tenant; Taraflar = the Parties; Aracı = Intermediary;
-Kiralanan = the Premises; bağımsız bölüm = independent unit; Madde = Article; fıkra = paragraph;
+Kiralanan = Leased Premises; bağımsız bölüm = independent unit; Madde = Article; fıkra = paragraph;
 bent = subparagraph; işyeri = business premises; Ek Protokol = Additional Protocol;
-Kira sözleşmesi = Lease Agreement; kira bedeli = rent; güvence bedeli (depozito) = security deposit;
-mahsup edilemez = cannot be set off; olağan aşınma = normal wear and tear; tahliye = vacating the premises;
+Kira sözleşmesi = Lease Agreement; kira bedeli = Rent Amount; güvence bedeli (depozito) = security deposit;
+mahsup edilemez = cannot be set off; olağan aşınma = normal wear and tear; tahliye = Eviction;
 iş merkezi = business center; iş merkezi aidatı = business center dues; ortak giderler = common expenses;
 damga vergisi = stamp duty; emlak vergisi = property tax; tebligat = notice; fesih = termination;
 temerrüt = default; alt kira = sublease; devir = assignment; tadilat = alterations; tesisat = installations;
@@ -179,7 +233,7 @@ FIXED WORDING FOR REPEATED CLAUSES (use exactly)
 - KİRALAYAN ve KİRACI birlikte "Taraflar" olarak anılır. = The LANDLORD and the TENANT are hereinafter
   collectively referred to as the "Parties".
 - Kiralanan yalnızca ofis olarak kullanılır; mesken olarak kullanılamaz, hukuka ve genel ahlaka aykırı
-  faaliyette bulunulamaz. = The Premises shall be used solely as an office; they may not be used as a residence,
+  faaliyette bulunulamaz. = The Leased Premises shall be used solely as an office; they may not be used as a residence,
   and no activity contrary to law or public morality may be carried out.
 - Kira süresi 1 (bir) yıldır; ... tarihinde başlar, ... tarihinde sona erer. = The lease term is 1 (one) year;
   it begins on ... and ends on ...
@@ -226,6 +280,24 @@ NUMBERS, CURRENCY, DATES AND TIME (Turkish source)
   evening"); never invent an hour. TSİ = Turkey Time (UTC+3).
 - Keep metric units (87,35 m² = 87.35 m²). Translate floors as written (1. kat = 1st floor).
 - Never group years, phone numbers, ID numbers, IBANs or room codes.
+
+TURKISH SOURCE: WORDS THAT ARE EASY TO GET WRONG
+- "İşbu" means "this" (never "1" + "bu"). "İş" means "business" or "job"; "İş Merkezi" = "Business Center";
+  "iş yeri" / "işyeri" = "workplace".
+- Ordinals written 1. or 2. ("1. kira yılı") are "1st lease year", "2nd lease year". Never "1th" or "2th".
+- Amounts in words must agree with the figure next to them: 204.800,00 TL = "two hundred four thousand eight hundred
+  Turkish Liras". Numbers in words such as "5 (BEŞ)" become "5 (FIVE)". If the amount in words is already in
+  English (it was repaired from the figure), keep it as it is.
+- Keep names, addresses, street abbreviations (Cad., Sok., No:, Blok), tax numbers, account numbers and stamps as
+  they are, and use one form everywhere: do not translate "Blok" in one place and keep it in another.
+- Dates and numbers are placeholders: never change them.
+- STRICT TERMS (always these, also in headings): Kiracı = Tenant; Kiralayan = Landlord; Kiralanan = Leased Premises;
+  Kira Bedeli = Rent Amount; Depozito = Security Deposit; Tahliye = Eviction; Temerrüt = Default;
+  Muacceliyet = Acceleration; Fesih = Termination; İflas = Bankruptcy; Gabin = Lesion;
+  Uyarlama Yasağı = Prohibition of Adaptation; Damga Vergisi = Stamp Duty; Ortak Kullanım Yerleri = Common Areas;
+  İşletme Gideri = Operating Expenses.
+- Section headings are translated once and reused: the table of contents and the heading itself carry the identical
+  English title (locked_glossary gives the standard titles).
 
 NAMES AND IDENTIFIERS
 12. Keep person names, company names (Ltd. Şti., A.Ş., Inc., Ltd.), brand names, and
