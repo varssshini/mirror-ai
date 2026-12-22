@@ -277,6 +277,10 @@ class JobStore:
                     scan_edit = True
                     changed += 1
                 continue
+            if dutch and e.get("rich") is not None:
+                from .engine.edit_unchanged import unchanged      # V36: an old cached editor re-sends untouched blocks
+                if unchanged(e, p, pages[p.id]):
+                    continue
             if dutch and p.fit.get("layout_deferred"):
                 scan_edit = True
             if e.get("rich") is not None:
