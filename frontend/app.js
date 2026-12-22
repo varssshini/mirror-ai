@@ -1,4 +1,4 @@
-import { attachDutch } from "./dutch-editor.js";
+import { attachDutch } from "./dutch-editor.js?v=35";   // ?v=35: one-time new address, so no browser keeps the V32 editor
 // Mirror AI — front end (vanilla JS, no build step)
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];

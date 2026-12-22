@@ -334,4 +334,5 @@ async def http_error(_, exc: HTTPException):
 
 # ------------------------------------------------------------------ frontend
 if config.FRONTEND_DIR.exists():
-    app.mount("/", StaticFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")
+    from .static_nocache import NoCacheStaticFiles      # V35: browsers re-check the page files on every load
+    app.mount("/", NoCacheStaticFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")
