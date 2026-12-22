@@ -2,13 +2,14 @@
 
 The server stores an apostrophe as &#x27;, the browser writes &#39;. Before V33 every block holding an apostrophe looked
 edited after a reload and was re-sent on "Apply changes"; a 1 pt wide stray mark (block p8-28 of the Istanbul lease)
-then failed with "cannot fit on this page without losing text". Other languages keep their V32 behaviour (locked).
+then failed with "cannot fit on this page without losing text". V33 fixed Turkish; V34 every editor language (asked).
 
 Runs the real frontend/dutch-editor.js in headless Chrome or Edge (set CHROME_PATH to choose one)."""
-import json, os, pathlib, re, shutil, subprocess, tempfile, unittest
+import json, os, pathlib, re, shutil, subprocess, sys, tempfile, unittest
 import html as htmllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
 CANDIDATES = [os.environ.get("CHROME_PATH", ""), r"C:\Program Files\Google\Chrome\Application\chrome.exe",
               r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "/usr/bin/chromium", "/usr/bin/google-chrome"]
 BROWSER = next((c for c in CANDIDATES if c and os.path.exists(c)), None)
@@ -76,10 +77,15 @@ class TurkishEditorApostrophe(unittest.TestCase):
             self.assertFalse(result["errors"], result["errors"])
             self.assertEqual(result["sent"], [], f"{pair}: untouched blocks were re-sent as edits")
 
-    def test_locked_languages_keep_v32_behaviour(self):
-        result = run_editor("nl", "en")
-        self.assertFalse(result["errors"], result["errors"])
-        self.assertEqual(result["sent"], ["s0", "s1"], "Dutch editor behaviour changed, but Dutch is locked")
+    def test_every_editor_language_sends_no_untouched_blocks(self):
+        """V34: the user asked for the fix in all languages (V33 had it for Turkish only and kept the others as in V32)."""
+        from app.languages.features import ADVANCED
+        self.assertEqual(ADVANCED, {"nl", "pl", "sv", "fr", "tr"}, "editor languages changed: update this test")
+        for code in sorted(ADVANCED):
+            for pair in ((code, "en"), ("en", code)):
+                result = run_editor(*pair)
+                self.assertFalse(result["errors"], result["errors"])
+                self.assertEqual(result["sent"], [], f"{pair}: untouched blocks were re-sent as edits")
 
 
 if __name__ == "__main__":

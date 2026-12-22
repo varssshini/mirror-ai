@@ -19,10 +19,9 @@ export function attachDutch(view, {$,$$,esc,api,toast,showPage,richText}) {
   const current=new Map(),saved=new Map(),applied=new Map(),baseline=new Map();const undo=[],redo=[];
   let peek=null;let adding=false;let saving=false;let draftPending=!!view.draft?.pending_export;let exact=!!view.job.files?.pdf;let selected=null,selectionState=null,typingBefore=null,matchIndex=-1,mode=null,busy=false;
   const clone=x=>JSON.parse(JSON.stringify(x));
-  // V33, Turkish jobs only: the server stores an apostrophe as &#x27;, the browser writes &#39;. Same character, so an
-  // untouched block restored from "Save My Progress" is not an edit and is not re-sent on Apply changes.
-  const trJob=[view.job?.source_lang,view.job?.target_lang].includes('tr');
-  const sameChars=x=>trJob&&typeof x==='string'?x.replace(/&#x27;|&#39;/g,"'"):x;
+  // V33 (Turkish), V34 (every editor language): the server stores an apostrophe as &#x27;, the browser writes &#39;.
+  // Same character, so an untouched block restored from "Save My Progress" is not an edit and is not re-sent on Apply changes.
+  const sameChars=x=>typeof x==='string'?x.replace(/&#x27;|&#39;/g,"'"):x;
   const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):sameChars(x);
   const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b)); const byId=id=>view.segments.find(s=>s.id===id);
   const clampBox=(box,s)=>{const [w,h]=s.page_size;const top=Math.max(0,...(s.protected||[]).map(r=>r[3]));const x=Math.max(0,Math.min(w-0.1,+box[0])),y=Math.max(top,Math.min(h-0.1,+box[1]));return [x,y,Math.max(x+0.1,Math.min(w,+box[2])),Math.max(y+0.1,Math.min(h,+box[3]))];};
