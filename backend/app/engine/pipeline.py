@@ -338,6 +338,9 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
             for p in model.paragraphs():
                 p.target = one_currency(p.target) if p.target else p.target
         flagged = sum(bool(p.flags) for p in model.paragraphs())
+    if settings.provider != "none":
+        from . import ordinals                           # V46: 1st, 2nd, 3rd - the AI cannot see the number it writes "th" after
+        ordinals.apply(model, settings.target_lang, settings.source_lang)
     from . import house_style                            # V43: Calibri, 12 pt headers, 11 pt text, every language
     house = settings.provider != "none" and house_style.available()
     if adv_translation and not house and {"sv", "fr", "tr"} & {settings.source_lang, settings.target_lang}:

@@ -30,6 +30,8 @@ currency signs or units no longer apply: rule 3 below replaces them.
 
 3. DATES AND NUMBERS
 - Clause, section and exhibit references stay exact: "Section 7.2(b)" is never "7.2(a)" or "7.2".
+- Ordinal numbers take the correct ending of the target language. English: 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st,
+  22nd, 23rd; never "1th", "2th" or "3th". A source ordinal written with a point ("1. kat", "2. Etage") becomes one too.
 - Never swap day and month, and use one date format in the whole document.
 - Amounts, percentages, deposits, areas and quantities are copied EXACTLY as written in the source: same digits, same
   separators, same decimals, same currency sign or code on the same side, same unit. "$12,500.00" stays "$12,500.00"
