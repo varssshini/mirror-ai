@@ -114,10 +114,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         raise ValueError("This PDF has no pages.")
 
     progress("analyze", 2, f"Reading layout of {doc.page_count} page(s)")
-    # raised / lowered glyphs (m², CO₂, footnote marks) become <sup>/<sub>; Italian and Dutch jobs are left as they were
-    script_tags = not ({settings.source_lang, settings.target_lang} & {"it", "nl"})
-    model = analyze(doc, lambda i, n: progress("analyze", 2 + 18 * i / n, f"Reading layout: page {i} of {n}"),
-                    script_tags)
+    # raised / lowered glyphs (m², CO₂, footnote marks, ordinals) become <sup>/<sub> in every language (V39)
+    model = analyze(doc, lambda i, n: progress("analyze", 2 + 18 * i / n, f"Reading layout: page {i} of {n}"))
     model.source_lang, model.target_lang = settings.source_lang, settings.target_lang
     warnings = []
     from ..languages import nl

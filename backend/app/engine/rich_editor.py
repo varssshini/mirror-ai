@@ -7,7 +7,7 @@ import pymupdf
 
 FONTS = {'serif':'Times','sans':'Helvetica','mono':'Courier'}
 class Sanitizer(HTMLParser):
-    tags = {'b','i','u','strong','em','span','div','p','br','ul','li','font'}
+    tags = {'b','i','u','strong','em','span','div','p','br','ul','li','font','sup','sub'}
     def __init__(self):
         super().__init__(convert_charrefs=True); self.out=[]; self.stack=[]
     def handle_starttag(self,tag,attrs):
@@ -82,6 +82,7 @@ def draw(page,p):
     d=p.rich; box=pymupdf.Rect(d['box'])
     if d['deleted']: return {'deleted':True,'overflow':False,'size':d['size'],'scale':1}
     css=f"body {{font-family:{FONTS[d['family']]};font-size:{d['size']}pt;color:#{d['color']:06x};font-weight:{'bold' if d['bold'] else 'normal'};font-style:{'italic' if d['italic'] else 'normal'};text-align:{d['align']};line-height:{d['spacing']};text-indent:{d.get('indent',0)}pt;margin:0;padding:0;padding-left:{max(0,-d.get('indent',0))}pt}} p,div {{margin:0;padding:0}} ul {{margin:0;padding-left:1.4em}}"
+    css+=' sup{font-size:62%;vertical-align:super} sub{font-size:62%;vertical-align:sub}'   # as typeset.py draws them
     # Fit strictly, never silently shrink. On overflow fail the save before replacing PDF.
     spare,scale=page.insert_htmlbox(box,d['html'],css=css,scale_low=1)
     if spare<0:

@@ -7,6 +7,7 @@ changes or blocks a translation. A language without patterns simply skips the wo
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 from .protect import TAG, TOKEN
 
@@ -70,6 +71,23 @@ _FORMS = (r"GmbH(?: & Co\. KG)?|LLC|L\.L\.C\.|LLP|L\.P\.|Inc\.?|Corp\.?|Corporat
           r"Sp\. z o\.o\.|A\.Ş\.|inc\.|ltée|Pty Ltd")
 _COMPANY = re.compile(rf"(?<!\w)[A-ZÀ-ÞĀ-Ž][\w&'’.-]*,? (?:{_FORMS})(?![\w])")
 _NO_SPACES = {"zh", "ja", "ko", "th"}
+_SCRIPT = re.compile(r"<(sup|sub)>(.*?)</\1>", re.S)
+_SUFFIX = r"st|nd|rd|th|er|re|ère|ème|eme|de|ste|e|º|ª|°|o|a|:a|:e"     # ordinal endings: they change with the language
+_PLAIN_SUFFIX = re.compile(rf"(?:\d|⟧)(?:{_SUFFIX})(?![\w])", _I)
+
+
+def _lost_scripts(source: str, target: str) -> bool:
+    """A superscript / subscript of the source is missing or was flattened into normal text."""
+    want, got = Counter(_SCRIPT.findall(source or "")), Counter(_SCRIPT.findall(target or ""))
+    ordinals = 0
+    for (kind, value), n in want.items():
+        if re.fullmatch(_SUFFIX, value.strip(), _I):
+            ordinals += n
+        elif got[(kind, value)] < n:
+            return True
+    kept = sum(n for (_, value), n in got.items() if re.fullmatch(_SUFFIX, value.strip(), _I))
+    # an ending may vanish ("1." in German or Turkish), but it must not stay behind as normal text
+    return kept < ordinals and bool(_PLAIN_SUFFIX.search(TAG.sub("", _SCRIPT.sub("", target or ""))))
 
 
 def plain(text: str) -> str:
@@ -97,9 +115,11 @@ def findings(source: str, target: str, src: str, tgt: str, locked: dict | None =
     s, t = plain(source), plain(target)
     if not t:
         return []
-    if s == t:                                                    # already in the target language, a name, a code
-        return []
     out = []
+    if _lost_scripts(source, target):
+        out.append("superscript / subscript of the source is missing: keep every <sup>…</sup> and <sub>…</sub>")
+    if s == t:                                                    # already in the target language, a name, a code
+        return out
     lost = [n for n in _companies(s, src, tgt) if n not in t]
     if lost:
         out.append("company name not copied exactly: " + ", ".join(lost))

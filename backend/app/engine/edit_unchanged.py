@@ -18,8 +18,9 @@ TOL = 0.05          # pt (box) and ratio (size, spacing): rounding between the b
 
 
 def _rich_text(text):
-    """frontend/app.js richText(): escape, then <b>/<i> tags become <strong>/<em>."""
-    return re.sub(r"&lt;(/?)(b|i)&gt;", lambda m: f"<{m.group(1)}{'strong' if m.group(2) == 'b' else 'em'}>",
+    """frontend/app.js richText(): escape, then <b>/<i> become <strong>/<em>; <sup>/<sub> stay."""
+    return re.sub(r"&lt;(/?)(b|i|sup|sub)&gt;",
+                  lambda m: f"<{m.group(1)}{ {'b': 'strong', 'i': 'em'}.get(m.group(2), m.group(2))}>",
                   html.escape(text or ""))
 
 

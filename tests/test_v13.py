@@ -309,7 +309,7 @@ class PolishOcr(unittest.TestCase):
 
 
 class DoNotTouchItalianDutch(unittest.TestCase):
-    """Italian and Dutch files are byte-identical to V11, and their jobs behave as before (no script tags, same prompts).
+    """Italian and Dutch files are byte-identical to V11, and their jobs behave as before (same base prompts; since V39 superscript applies to them too, rich_editor.py re-recorded).
     main.py, jobs.py, clean.py, editor_draft.py (feature-table gates), protect.py and analyze.py are guarded by tests/test_lock_nl_it.py and the behavioural tests below; protect.py and analyze.py carry the shared sup/sub support and are covered by the behavioural tests below."""
     HASHES = {
         "backend/app/languages/it.py": "d1b2df39e06ccff6219fe21a6da7856ec8f0241c5a92c8f6881bd5381045b2e5",
@@ -322,7 +322,7 @@ class DoNotTouchItalianDutch(unittest.TestCase):
         "backend/app/engine/layout_clean.py": "e264c355b1002ab440bfa63c6a17e3da01fe2ed17b5d0c9cfc3311640819a538",
         "backend/app/engine/handwriting.py": "bce9893f52835ab9cf669b101fa7b7eb1230056efce991231c98912787611b6e",
         "backend/app/engine/image_text.py": "e43d90c0dc42fdf7a73b04322fd70a9e866e7723763716beaa6f38b0af7bad61",
-        "backend/app/engine/rich_editor.py": "c4081cb968ddbf62f874c6abe8e6ea738b08a610c7d820f6601dfe12ce4731f1",
+        "backend/app/engine/rich_editor.py": "f25f5c09901dade41e49d990dc8943cfd559efc69b3f8f5904bee6d1f0826491",
         "backend/app/engine/glossary.py": "f2408170c1f9c2046cf263679e106243d24d0ff52a2d0c3242c651ec0f5b5f00",
         "backend/app/engine/model.py": "f28c4897fea3c5efaeb42a909871b0392f8df4b9c03d104b55d5824c48b9f42f",
     }
@@ -346,14 +346,14 @@ class DoNotTouchItalianDutch(unittest.TestCase):
         finally:
             translate.make_provider = orig
 
-    def test_scripts_not_introduced_for_nl_and_it(self):
+    def test_scripts_read_for_every_language(self):
         from app.engine.analyze import analyze
         pdf = make_scripts_pdf()
         for tags, expect in ((True, True), (False, False)):
             text = " ".join(p.source for p in analyze(pymupdf.open(pdf), None, tags).paragraphs())
             self.assertEqual("<sup>" in text, expect)
         src = (ROOT / "backend/app/engine/pipeline.py").read_text(encoding="utf-8")
-        self.assertIn('script_tags = not ({settings.source_lang, settings.target_lang} & {"it", "nl"})', src)
+        self.assertNotIn("script_tags", src)      # V39: superscript is mandatory for every language, it and nl included
 
     def test_prompt_script_rule_only_outside_nl_and_it(self):
         for src, tgt, has in (("pl", "en", True), ("fr", "en", True), ("en", "pl", True), ("nl", "en", False), ("it", "en", False), ("en", "nl", False)):

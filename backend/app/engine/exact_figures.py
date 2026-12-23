@@ -39,6 +39,7 @@ _FIGURE = "|".join([
 ])
 _RX = re.compile(rf"(?P<skip>{_SKIP})|(?P<fig>{_FIGURE})", re.I)
 _MASK = re.compile(r"⟦(\d+)⟧")
+_SUP_ORDINAL = re.compile(r"(\d+)<sup>(st|nd|rd|th|er|re|ère|ème|eme|e|:a|:e|º|ª)</sup>", re.I)
 
 
 def protect(module, text: str, src: str, glossary=None):
@@ -57,8 +58,17 @@ def protect(module, text: str, src: str, glossary=None):
             return hide(m.group()) if module is nl and re.fullmatch(_NUMERIC_DATE, m.group()) else m.group()
         return hide(m.group())
 
-    ptext, values, flags = module.protect(_RX.sub(sub, text), src, glossary)
+    # A superscript ordinal (1<sup>st</sup>) is handled by the language's rules exactly like a plain "1st" (dates,
+    # ordinals); where the ordinal stays in the text, its superscript is put back (V39)
+    ordinals = [(m.group(1) + m.group(2), m.group()) for m in _SUP_ORDINAL.finditer(text)]
+    ptext, values, flags = module.protect(_RX.sub(sub, _SUP_ORDINAL.sub(r"\1\2", text)), src, glossary)
     values = [_MASK.sub(lambda m: kept[int(m.group(1)) - 1], v) for v in values]
+    for flat, raised in ordinals:
+        rx = re.compile(rf"(?<![\w⟦]){re.escape(flat)}(?!\w)")
+        if rx.search(ptext):
+            ptext = rx.sub(lambda m: raised, ptext, count=1)
+        else:                                                            # the number step hid it whole (Dutch)
+            values = [raised if v == flat else v for v in values]
     if module is tr and src == "tr":                                     # figure against the amount in words
         flags = tr.amount_flags(text) + flags
     return ptext, values, flags

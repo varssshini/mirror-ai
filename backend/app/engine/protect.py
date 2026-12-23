@@ -49,8 +49,8 @@ def protect(text: str, ocr: bool = False) -> tuple[str, list[str]]:
         if ocr and val.isdigit() and _ocr_noise(text, s, e):
             continue
         # don't protect ordinals like "1er" / "2e" (they need translating to 1st / 2nd)
-        tail = re.match(r"[^\W\d_]+", text[e:])
-        if tail and _ORDINAL.match(val + tail.group(0)):
+        tail = re.match(r"(?:<sup>)?([^\W\d_]+)", text[e:])          # 1er, also 1<sup>er</sup>
+        if tail and _ORDINAL.match(val + tail.group(1)):
             continue
         if re.fullmatch(r"[A-Z]{1,4}", val):
             continue

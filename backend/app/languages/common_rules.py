@@ -68,7 +68,15 @@ currency signs or units no longer apply: rule 3 below replaces them.
 - Never guess. If source text is illegible, ambiguous or contradictory (an unclear date, amount, name or provision),
   translate only what is certain, and report the segment in review_notes.
 
-BEFORE ANSWERING, compare each translation with its source: party, shall/may, negation, conditions, list items, names,
-references, terms. Correct what differs.
+10. SUPERSCRIPT AND SUBSCRIPT (mandatory)
+- <sup>…</sup> and <sub>…</sub> in a segment mark raised and lowered characters (footnote marks, m<sup>2</sup>,
+  CO<sub>2</sub>, ®, ™, ordinals). Keep every one, with the same tags, attached to the same word or number.
+- Never turn them into normal text, never drop one and never merge a footnote mark into the number before it.
+- A superscript ordinal ending takes the target language's ending and stays superscript (1<sup>er</sup> →
+  1<sup>st</sup>). Only if the target language writes that ordinal with no ending at all may the tag go.
+- Add no superscript or subscript that the source does not have.
+
+BEFORE ANSWERING, compare each translation with its source: superscript and subscript tags, party, shall/may, negation,
+conditions, list items, names, references, terms. Correct what differs.
 Also return "review_notes": [{"id": ..., "issue": ...}] in the JSON: one short English note per segment that a person
 must check; an empty list if there is none. Put the note there, never in the translation.'''

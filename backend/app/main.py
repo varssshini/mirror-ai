@@ -320,7 +320,7 @@ def edit_segments(job_id: str, body: EditBody):
         raise HTTPException(409, "Nothing to edit yet.")
     for e in body.edits:
         if e.rich is None and not e.reset and not tags_balanced(e.target):
-            raise HTTPException(400, f"Segment {e.id}: every <b> or <i> needs a matching </b> or </i>.")
+            raise HTTPException(400, f"Segment {e.id}: every <b>, <i>, <sup> or <sub> needs a matching closing tag.")
     try:
         return get_store().rerender(job, [e.model_dump() for e in body.edits]).public()
     except ValueError as exc:

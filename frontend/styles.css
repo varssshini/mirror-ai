@@ -282,6 +282,9 @@ legend { padding: 0; margin-bottom: 8px; }
 .seg.hot { background: #fbf3dc; }
 .seg-src { font-family: var(--doc); font-size: 15px; color: var(--ink-2); line-height: 1.4; margin: 0; }
 .seg textarea { font-size: 16px; padding: 8px 10px; min-height: 44px; }
+.seg-sup { justify-self: start; font-size: 12.5px; padding: 3px 8px; border: 1px solid #cbd3cf; border-radius: 4px; background: white; color: #20382b; cursor: pointer; }
+.rich-block sup, .seg-src sup { font-size: 62%; vertical-align: super; line-height: 0; }
+.rich-block sub, .seg-src sub { font-size: 62%; vertical-align: sub; line-height: 0; }
 .seg.changed textarea { border-color: var(--green); }
 .seg-tags { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12.5px; }
 .tag { padding: 2px 8px; border-radius: 99px; background: var(--desk-deep); color: var(--ink-2); font-weight: 600; }

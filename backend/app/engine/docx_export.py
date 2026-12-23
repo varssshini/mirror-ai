@@ -113,11 +113,24 @@ class _RichText(HTMLParser):
         self.out: list[str] = []
         self.stack: list[tuple[str, bool, bool]] = []
         self.b = self.i = False       # what is currently open in self.out
+        self.sc = ""                  # "sup" / "sub" while open
 
     def _want(self):
         return any(b for _, b, _ in self.stack), any(i for _, _, i in self.stack)
 
-    def _sync(self, want_b, want_i):
+    def _script(self):
+        for tag, _, _ in reversed(self.stack):
+            if tag in ("sup", "sub"):
+                return tag
+        return ""
+
+    def _sync(self, want_b, want_i, want_sc=""):
+        if self.sc != want_sc:
+            if self.sc:
+                self.out.append(f"</{self.sc}>")
+            if want_sc:
+                self.out.append(f"<{want_sc}>")
+            self.sc = want_sc
         if self.b and not want_b:
             self.out.append("</b>"); self.b = False
         if self.i and not want_i:
@@ -154,12 +167,12 @@ class _RichText(HTMLParser):
 
     def handle_data(self, data):
         if data:
-            self._sync(*self._want())
+            self._sync(*self._want(), self._script())
             self.out.append(data)
 
     def _at_line_start(self):
         for t in reversed(self.out):
-            if t in ("<b>", "</b>", "<i>", "</i>"):
+            if t in ("<b>", "</b>", "<i>", "</i>", "<sup>", "</sup>", "<sub>", "</sub>"):
                 continue
             return t.endswith("\n")
         return True

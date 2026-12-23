@@ -1,0 +1,11 @@
+V39 test results (2026-12-23), run on a copy without the unfinished French work in the folder.
+
+Unit tests: 210 run, 6 failures, 1 error, 8 skipped.
+The same tests fail on V38 (need Tesseract or depend on this machine): test_it_scan, test_nl_scan_with_pen_signature,
+4 x test_v13.Watermarks, test_v14_polish_advanced pen signature.
+
+End to end (digital PDF with m2, 1st and a footnote mark; fake translator), English to it, nl, de, pl, sv, fr, tr:
+superscripts present in the translated text, the PDF and Word; no literal tags. Polish writes m² as one character.
+
+Headless Chrome: x² button in the advanced editor (Dutch job) and the plain editor (Italian job): applies, undoes,
+saves, survives a reload, appears in the PDF and Word; no page errors.
