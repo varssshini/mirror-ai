@@ -1,0 +1,1998 @@
+{
+ "files": {
+  "languages/fr.py": "37a4fc0ba1536703051f",
+  "languages/it.py": "39da4b82f5708a6d23d3",
+  "languages/nl.py": "dbd627220b0eefc47406",
+  "languages/pl.py": "d4f570dd82ee0657c7c2",
+  "languages/sv.py": "f8a56581b35e7034c19f",
+  "languages/tr.py": "69b44612c5823308d151",
+  "engine/doc_fixes.py": "4fbf0a81b03efcbbbc4a",
+  "engine/dutch_layout.py": "56531e2bca09a66c37f5",
+  "engine/dutch_scan.py": "2ea65a112c3fccb6d92b",
+  "engine/handwriting.py": "bce9893f52835ab9cf66",
+  "engine/layout_lock.py": "12a1b9dc5c6e4c51c186",
+  "engine/pl_layout.py": "d8eda9a446f6b6fe2d62",
+  "engine/pl_ocr.py": "11e2984484f884bdb356",
+  "engine/stamps.py": "e104e88d3348e9847263",
+  "engine/sv_layout.py": "ab8d0c37caa73c37261d",
+  "engine/tr_layout.py": "8e2d6a4cf85a79d455e3",
+  "engine/tr_ocr.py": "a9f1c9e74dfd948a3d2c",
+  "engine/tr_repair.py": "9ae95e416290aef872ad",
+  "engine/tr_words.py": "25cc67fabc0cfb436c61"
+ },
+ "runs": {
+  "fr>en digital": {
+   "instructions": [
+    "abef97082cdb0c7b259d"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      185.1,
+      113.0
+     ],
+     "CONTRAT DE BAIL",
+     "Zz CONTRAT DE BAIL",
+     [
+      "Rule check: fixed term not used: bail = lease"
+     ],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      349.7,
+      162.3
+     ],
+     "Le locataire paie un loyer de 1 234,56 € le 1er janvier 2026.",
+     "Zz Le locataire paie un loyer de €1,234.56 le 1er janvier 2026.",
+     [
+      "Rule check: fixed term not used: locataire = Tenant"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      254.9,
+      212.3
+     ],
+     "La surface est de 87,35 m² au 2e étage.",
+     "Zz La surface est de 87.35 m² au 2e étage.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      338.0,
+      262.3
+     ],
+     "Le bailleur corrige les défauts sous 14 jours, article 4.1.2.",
+     "Zz Le bailleur corrige les défauts sous 14 jours, article 4.1.2.",
+     [
+      "Rule check: fixed term not used: bailleur = Lessor"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      250.0,
+      312.3
+     ],
+     "Dépôt de garantie : 28 000,00 $ (10 %)",
+     "Zz Dépôt de garantie : $28,000.00 (10 %)",
+     [
+      "Rule check: fixed term not used: dépôt de garantie = security deposit"
+     ],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "currency",
+    "flagged",
+    "layout_review",
+    "layout_review",
+    "layout_review",
+    "layout_review",
+    "rule_check"
+   ],
+   "pdf": [
+    "de92ee459b51dc0210fc"
+   ],
+   "word": "11583bd568484bd19995"
+  },
+  "fr>en scan": {
+   "instructions": [
+    "a83882421c4865195ef4"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      185.1,
+      117.9
+     ],
+     "CONTRAT DE BAIL",
+     "Zz CONTRAT DE BAIL",
+     [
+      "Rule check: fixed term not used: bail = lease"
+     ],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      349.7,
+      166.2
+     ],
+     "Le locataire paie un loyer de 1 234,56 € le 1er janvier 2026.",
+     "Zz Le locataire paie un loyer de €1,234.56 le 1er janvier 2026.",
+     [
+      "Rule check: fixed term not used: locataire = Tenant"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      254.9,
+      216.2
+     ],
+     "La surface est de 87,35 m² au 2e étage.",
+     "Zz La surface est de 87.35 m² au 2e étage.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      338.0,
+      266.2
+     ],
+     "Le bailleur corrige les défauts sous 14 jours, article 4.1.2.",
+     "Zz Le bailleur corrige les défauts sous 14 jours, article 4.1.2.",
+     [
+      "Rule check: fixed term not used: bailleur = Lessor"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      250.0,
+      316.2
+     ],
+     "Dépôt de garantie : 28 000,00 $ (10 %)",
+     "Zz Dépôt de garantie : $28,000.00 (10 %)",
+     [
+      "Rule check: fixed term not used: dépôt de garantie = security deposit"
+     ],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "currency",
+    "flagged",
+    "layout_review",
+    "layout_review",
+    "layout_review",
+    "layout_review",
+    "rule_check",
+    "scan_review"
+   ],
+   "pdf": [
+    "f1d5cdd38f0a2d917d6f"
+   ],
+   "word": "e85daff8116d9404963e"
+  },
+  "it>en digital": {
+   "instructions": [
+    "c735ec3e95a30140adb6"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      249.6,
+      113.0
+     ],
+     "CONTRATTO DI LOCAZIONE",
+     "Zz CONTRATTO DI LOCAZIONE",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      363.2,
+      162.3
+     ],
+     "Il conduttore paga un canone di 1.234,56 € il 1° gennaio 2026.",
+     "Zz Il conduttore paga un canone di €1,234.56 il 1° gennaio 2026.",
+     [
+      "Rule check: fixed term not used: conduttore = Tenant"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      250.1,
+      212.3
+     ],
+     "La superficie è di 87,35 mq al 2° piano.",
+     "Zz La superficie è di 87.35 sq. m al 2° piano.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      319.0,
+      262.3
+     ],
+     "Il locatore ripara i difetti entro 14 giorni, articolo 4.1.2.",
+     "Zz Il locatore ripara i difetti entro 14 giorni, articolo 4.1.2.",
+     [
+      "Rule check: fixed term not used: locatore = Landlord"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      258.6,
+      312.3
+     ],
+     "Deposito cauzionale: € 28.000,00 (10 %)",
+     "Zz Deposito cauzionale: €28,000.00 (10 %)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "flagged",
+    "rule_check"
+   ],
+   "pdf": [
+    "797a90514ab590a2b35d"
+   ],
+   "word": "4c3559488d9d1f5b2ea7"
+  },
+  "it>en scan": {
+   "stops": "Italian needs Tesseract OCR. Install it with the Italian language, then try again."
+  },
+  "nl>en digital": {
+   "instructions": [
+    "656d086b4ae3ceb79f5b"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      218.6,
+      113.0
+     ],
+     "HUUROVEREENKOMST",
+     "Zz HUUROVEREENKOMST",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      364.3,
+      162.3
+     ],
+     "De huurder betaalt een huur van € 1.234,56 op 1 januari 2026.",
+     "Zz De huurder betaalt een huur van €1,234.56 op 1 January 2026.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      294.0,
+      212.3
+     ],
+     "De oppervlakte is 87,35 m² op de 2e verdieping.",
+     "Zz De oppervlakte is 87.35 m² op de 2e verdieping.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      369.2,
+      262.3
+     ],
+     "De verhuurder herstelt gebreken binnen 14 dagen, artikel 4.1.2.",
+     "Zz De verhuurder herstelt gebreken binnen 14 dagen, artikel 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      225.6,
+      312.3
+     ],
+     "Waarborgsom: € 28.000,00 (10%)",
+     "Zz Waarborgsom: €28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [],
+   "pdf": [
+    "ea57c878679ba09ca27b"
+   ],
+   "word": "9feb30378c46c810f89d"
+  },
+  "nl>en scan": {
+   "instructions": [
+    "16f71d88e6489ca28d7f"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      218.6,
+      113.0
+     ],
+     "HUUROVEREENKOMST",
+     "Zz HUUROVEREENKOMST",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      364.3,
+      162.3
+     ],
+     "De huurder betaalt een huur van € 1.234,56 op 1 januari 2026.",
+     "Zz De huurder betaalt een huur van €1,234.56 op 1 January 2026.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      294.0,
+      212.3
+     ],
+     "De oppervlakte is 87,35 m² op de 2e verdieping.",
+     "Zz De oppervlakte is 87.35 m² op de 2e verdieping.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      369.2,
+      262.3
+     ],
+     "De verhuurder herstelt gebreken binnen 14 dagen, artikel 4.1.2.",
+     "Zz De verhuurder herstelt gebreken binnen 14 dagen, artikel 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      225.6,
+      312.3
+     ],
+     "Waarborgsom: € 28.000,00 (10%)",
+     "Zz Waarborgsom: €28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "scan_review"
+   ],
+   "pdf": [
+    "bea05b2458d0e8615fa9"
+   ],
+   "word": "07d978213b76847c2c2b"
+  },
+  "pl>en digital": {
+   "instructions": [
+    "89e5c1abaa8c4ad70d3f"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      167.3,
+      113.0
+     ],
+     "UMOWA NAJMU",
+     "Zz UMOWA NAJMU",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      399.7,
+      162.3
+     ],
+     "Najemca płaci czynsz w wysokości 1 234,56 zł dnia 1 stycznia 2026 r.",
+     "Zz Najemca płaci czynsz w wysokości PLN 1,234.56 dnia 1 January 2026",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      275.1,
+      212.3
+     ],
+     "Powierzchnia wynosi 87,35 m² na 2. piętrze.",
+     "Zz Powierzchnia wynosi 87.35 m² na 2. piętrze.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      317.8,
+      262.3
+     ],
+     "Wynajmujący usuwa wady w terminie 14 dni, § 4.1.2.",
+     "Zz Wynajmujący usuwa wady w terminie 14 dni, § 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      192.0,
+      312.3
+     ],
+     "Kaucja: 28 000,00 zł (10%)",
+     "Zz Kaucja: PLN 28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "currency"
+   ],
+   "pdf": [
+    "41d405c764f4d6a45257"
+   ],
+   "word": "d136b747e8dfed054ea0"
+  },
+  "pl>en scan": {
+   "instructions": [
+    "2d8c3471f4ca16285927"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      167.3,
+      113.0
+     ],
+     "UMOWA NAJMU",
+     "Zz UMOWA NAJMU",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      399.7,
+      162.3
+     ],
+     "Najemca płaci czynsz w wysokości 1 234,56 zł dnia 1 stycznia 2026 r.",
+     "Zz Najemca płaci czynsz w wysokości PLN 1,234.56 dnia 1 January 2026",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      275.1,
+      212.3
+     ],
+     "Powierzchnia wynosi 87,35 m² na 2. piętrze.",
+     "Zz Powierzchnia wynosi 87.35 m² na 2. piętrze.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      317.8,
+      262.3
+     ],
+     "Wynajmujący usuwa wady w terminie 14 dni, § 4.1.2.",
+     "Zz Wynajmujący usuwa wady w terminie 14 dni, § 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      192.0,
+      312.3
+     ],
+     "Kaucja: 28 000,00 zł (10%)",
+     "Zz Kaucja: PLN 28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "currency",
+    "scan_review"
+   ],
+   "pdf": [
+    "1596cdb927193f111d02"
+   ],
+   "word": "a0d7929952cf6d02a4d3"
+  },
+  "sv>en digital": {
+   "instructions": [
+    "bdf3adca01925256e943"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      152.5,
+      113.0
+     ],
+     "HYRESAVTAL",
+     "Zz HYRESAVTAL",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      371.7,
+      162.3
+     ],
+     "Hyresgästen betalar en hyra om 1 234,56 kr den 1 januari 2026.",
+     "Zz Hyresgästen betalar en hyra om SEK 1,234.56 den January 1, 2026.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      233.5,
+      212.3
+     ],
+     "Ytan är 87,35 kvm på 2:a våningen.",
+     "Zz Ytan är 87.35 sq. m på 2:a våningen.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      321.5,
+      262.3
+     ],
+     "Hyresvärden avhjälper fel inom 14 dagar, punkt 4.1.2.",
+     "Zz Hyresvärden avhjälper fel inom 14 dagar, punkt 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      199.3,
+      312.3
+     ],
+     "Deposition: 28 000 kr (10 %)",
+     "Zz Deposition: SEK 28,000 (10 %)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "currency"
+   ],
+   "pdf": [
+    "b0f29759f735f3a7b92c"
+   ],
+   "word": "372edd62cd4b2637606a"
+  },
+  "sv>en scan": {
+   "instructions": [
+    "90c4963a1276dfce2c25"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      152.5,
+      117.9
+     ],
+     "HYRESAVTAL",
+     "Zz HYRESAVTAL",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      371.7,
+      166.2
+     ],
+     "Hyresgästen betalar en hyra om 1 234,56 kr den 1 januari 2026.",
+     "Zz Hyresgästen betalar en hyra om SEK 1,234.56 den January 1, 2026.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      233.5,
+      216.2
+     ],
+     "Ytan är 87,35 kvm på 2:a våningen.",
+     "Zz Ytan är 87.35 sq. m på 2:a våningen.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      321.5,
+      266.2
+     ],
+     "Hyresvärden avhjälper fel inom 14 dagar, punkt 4.1.2.",
+     "Zz Hyresvärden avhjälper fel inom 14 dagar, punkt 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      199.3,
+      316.2
+     ],
+     "Deposition: 28 000 kr (10 %)",
+     "Zz Deposition: SEK 28,000 (10 %)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "currency",
+    "scan_review"
+   ],
+   "pdf": [
+    "032d67a9390b5f275f4c"
+   ],
+   "word": "71c0f59f902d78c27c54"
+  },
+  "tr>en digital": {
+   "instructions": [
+    "51b68dec6345a5fc3e58"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      185.9,
+      113.0
+     ],
+     "KİRA SÖZLEŞMESİ",
+     "Zz KİRA SÖZLEŞMESİ",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      302.0,
+      162.3
+     ],
+     "Kiracı 01.01.2026 tarihinde 1.234,56 TL kira öder.",
+     "Zz Kiracı January 1, 2026 tarihinde TRY 1,234.56 kira öder.",
+     [
+      "Rule check: fixed term not used: kiracı = Tenant"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      184.9,
+      212.3
+     ],
+     "Alan 2. katta 87,35 m²'dir.",
+     "Zz Alan 2. katta 87.35 m²'dir.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      339.2,
+      262.3
+     ],
+     "Kiraya veren kusurları 14 gün içinde giderir, madde 4.1.2.",
+     "Zz Kiraya veren kusurları 14 gün içinde giderir, madde 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      206.7,
+      312.3
+     ],
+     "Depozito: 28.000,00 TL (%10)",
+     "Zz Depozito: TRY 28,000.00 (%10)",
+     [
+      "Rule check: fixed term not used: depozito = Security Deposit"
+     ],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "flagged",
+    "layout_review",
+    "layout_review",
+    "rule_check"
+   ],
+   "pdf": [
+    "be047875278853777442"
+   ],
+   "word": "17cbbb5bbfb27a5bdd68"
+  },
+  "tr>en scan": {
+   "instructions": [
+    "770f81ec97b1af5e5383"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      185.9,
+      117.9
+     ],
+     "KİRA SÖZLEŞMESİ",
+     "Zz KİRA SÖZLEŞMESİ",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      302.0,
+      166.2
+     ],
+     "Kiracı 01.01.2026 tarihinde 1.234,56 TL kira öder.",
+     "Zz Kiracı January 1, 2026 tarihinde TRY 1,234.56 kira öder.",
+     [
+      "Rule check: fixed term not used: kiracı = Tenant"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      184.9,
+      216.2
+     ],
+     "Alan 2. katta 87,35 m²'dir.",
+     "Zz Alan 2. katta 87.35 m²'dir.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      339.2,
+      266.2
+     ],
+     "Kiraya veren kusurları 14 gün içinde giderir, madde 4.1.2.",
+     "Zz Kiraya veren kusurları 14 gün içinde giderir, madde 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      206.7,
+      316.2
+     ],
+     "Depozito: 28.000,00 TL (%10)",
+     "Zz Depozito: TRY 28,000.00 (%10)",
+     [
+      "Number in words: amount in words could not be read, check it against 28.000,00: %10",
+      "Rule check: fixed term not used: depozito = Security Deposit"
+     ],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "amount_repair",
+    "flagged",
+    "layout_review",
+    "layout_review",
+    "ocr",
+    "rule_check",
+    "scan_review"
+   ],
+   "pdf": [
+    "1a7f7b852234707c9ac5"
+   ],
+   "word": "59a6dd90c83706153a0d"
+  },
+  "en>fr digital": {
+   "instructions": [
+    "0e418c8fd2bb8ab964ea"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      113.0
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      162.3
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      212.3
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87.35 m² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      262.3
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      312.3
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: $28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [],
+   "pdf": [
+    "e91f1d9892a6ba4c20df"
+   ],
+   "word": "f46b3df5433201078d97"
+  },
+  "en>fr scan": {
+   "instructions": [
+    "0240231f4751f8c681f5"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      117.9
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      166.2
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      216.2
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87.35 m² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      266.2
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      316.2
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: $28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "scan_review"
+   ],
+   "pdf": [
+    "1a887a4a51e76d3826c7"
+   ],
+   "word": "5d05e659f2052373936a"
+  },
+  "en>it digital": {
+   "instructions": [
+    "0e415bde65abfa90c2e4"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      113.0
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      162.3
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      212.3
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87.35 m² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      262.3
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      312.3
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: $28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [],
+   "pdf": [
+    "e91f1d9892a6ba4c20df"
+   ],
+   "word": "f46b3df5433201078d97"
+  },
+  "en>it scan": {
+   "instructions": [
+    "e7b5e847a29eda8de349"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      113.0
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      162.3
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      212.3
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87.35 m² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      262.3
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      312.3
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: $28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [],
+   "pdf": [
+    "73ad80969b1474a7dc25"
+   ],
+   "word": "3f875421d241f5aaa5cf"
+  },
+  "en>nl digital": {
+   "instructions": [
+    "db820a476b7b81002aa2"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      113.0
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      162.3
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      212.3
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87.35 m² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      262.3
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      312.3
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: $28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [],
+   "pdf": [
+    "e91f1d9892a6ba4c20df"
+   ],
+   "word": "f46b3df5433201078d97"
+  },
+  "en>nl scan": {
+   "instructions": [
+    "667646785a19e72d9c0f"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      113.0
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      162.3
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      212.3
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87.35 m² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      262.3
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      312.3
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: $28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "scan_review"
+   ],
+   "pdf": [
+    "52fd8c0a774455a48320"
+   ],
+   "word": "5d05e659f2052373936a"
+  },
+  "en>pl digital": {
+   "instructions": [
+    "d20c4fd1b695c0b4ae8b"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      113.0
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      162.3
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of $1,234.56 on 1 stycznia 2026 r..",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      212.3
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87.35 m² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      262.3
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      312.3
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: $28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [],
+   "pdf": [
+    "15219e4f95b1d5772985"
+   ],
+   "word": "b18d3da99c79eadc5e61"
+  },
+  "en>pl scan": {
+   "instructions": [
+    "b369045752e99ec4e5df"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      113.0
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      162.3
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of $1,234.56 on 1 stycznia 2026 r..",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      212.3
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87.35 m² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      262.3
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      312.3
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: $28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "scan_review"
+   ],
+   "pdf": [
+    "b341e42ecc071908d8fb"
+   ],
+   "word": "58439cc86790dead91d0"
+  },
+  "en>sv digital": {
+   "instructions": [
+    "583ab40a4ef3ffc157a0"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      113.0
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      162.3
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of $1,234.56 on 2026-01-01.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      212.3
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87.35 m² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      262.3
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      312.3
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: $28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [],
+   "pdf": [
+    "653db9e7b43785af3f15"
+   ],
+   "word": "4a351d4702ec7669ed44"
+  },
+  "en>sv scan": {
+   "instructions": [
+    "4824c79460597107e22c"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      117.9
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      166.2
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of $1,234.56 on 2026-01-01.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      216.2
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87.35 m² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      266.2
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      316.2
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: $28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "scan_review"
+   ],
+   "pdf": [
+    "1ac8db98e35749dedc16"
+   ],
+   "word": "f0a9a6191a9bf637a304"
+  },
+  "en>tr digital": {
+   "instructions": [
+    "ff40f715058a698f94d0"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      113.0
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      162.3
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of $1,234.56 on 01 Ocak 2026.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      212.3
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87.35 m² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      262.3
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      312.3
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: $28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [],
+   "pdf": [
+    "cd8341c963934d6bc464"
+   ],
+   "word": "4521091aa3697c253302"
+  },
+  "en>tr scan": {
+   "instructions": [
+    "9ab8e41bbc91e699ffdd"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      117.9
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      166.2
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of $1,234.56 on 01 Ocak 2026.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      216.2
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87.35 m² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      266.2
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      316.2
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: $28,000.00 (10%)",
+     [],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "scan_review"
+   ],
+   "pdf": [
+    "52c0628fe41a7c27b059"
+   ],
+   "word": "19e3a88b986655a23bc1"
+  }
+ }
+}
