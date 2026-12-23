@@ -10,7 +10,8 @@ MANDATORY_RULES = '''
 ==============================
 MANDATORY TRANSLATION RULES (every language, every segment, no exceptions)
 These rules come from the client. If anything above conflicts with them, these rules win. The language rules above
-still decide the wording of listed terms and the local notation of numbers, currencies and dates.
+still decide the wording of listed terms and the date format. Their rules for rewriting numbers, separators,
+currency signs or units no longer apply: rule 3 below replaces them.
 
 1. TERMINOLOGY
 - One source term = one translation in the whole document: index, headings, clauses, tables, schedules and signature
@@ -30,8 +31,11 @@ still decide the wording of listed terms and the local notation of numbers, curr
 3. DATES AND NUMBERS
 - Clause, section and exhibit references stay exact: "Section 7.2(b)" is never "7.2(a)" or "7.2".
 - Never swap day and month, and use one date format in the whole document.
-- Amounts, percentages, deposits, areas and quantities keep every digit, including decimals (12,500.00 is not 12,500).
-  Never convert a currency or a unit: SF stays square feet, never square metres.
+- Amounts, percentages, deposits, areas and quantities are copied EXACTLY as written in the source: same digits, same
+  separators, same decimals, same currency sign or code on the same side, same unit. "$12,500.00" stays "$12,500.00"
+  (not "$12,500", "12 500,00 USD" or "12.500,00 $"); "350,00 zł" stays "350,00 zł"; "5,000 SF" stays "5,000 SF".
+  Never convert a currency or a unit. A placeholder may already contain the currency sign, % or unit: add none.
+  Amounts and numbers written in words are translated as words.
 
 4. LEGAL MEANING
 - Mandatory stays mandatory (shall, must), optional stays optional (may, can). Never exchange them.

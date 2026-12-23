@@ -14,7 +14,7 @@ class FakeProvider(EchoProvider):
 
 class Integration(unittest.TestCase):
     def test_dutch_pipeline_both_directions(self):
-        for src,tgt,amount,expected,rule in [('nl','en','1.234,56','1,234.56','British English'),('en','nl','1,234.56','1.234,56','Netherlands Dutch')]:
+        for src,tgt,amount,expected,rule in [('nl','en','1.234,56','1.234,56','British English'),('en','nl','1,234.56','1,234.56','Netherlands Dutch')]:
             with tempfile.TemporaryDirectory() as temp:
                 folder=pathlib.Path(temp); doc=pymupdf.open();page=doc.new_page();page.insert_text((50,60),'Contract: '+amount,fontsize=12);page.insert_text((50,100),amount,fontsize=12);doc.save(folder/'input.pdf');doc.close()
                 original=(folder/'input.pdf').read_bytes();FakeProvider.prompts=[]

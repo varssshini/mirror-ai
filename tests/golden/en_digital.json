@@ -71,7 +71,7 @@
     253.3
    ],
    "source": "The tenant pays a monthly rent of 1,234.56 euro to the landlord.",
-   "target": "De huurder betaalt maandelijks een huur van 1.234,56 euro aan de verhuurder.",
+   "target": "De huurder betaalt maandelijks een huur van 1,234.56 euro aan de verhuurder.",
    "flags": [],
    "translate": true,
    "fit": {
@@ -162,7 +162,7 @@
   "shrunk": 0,
   "overflow": 0
  },
- "render_md5": "61ab04300836e85cd5a96aa3bc564026",
+ "render_md5": "029eb2dc822e00b844a16d8844b45617",
  "files": [
   "translated.pdf"
  ]

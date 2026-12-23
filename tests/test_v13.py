@@ -249,7 +249,7 @@ class Pipeline(unittest.TestCase):
                                           "(trzysta pięćdziesiąt złotych)": "(three hundred and fifty zlotys)"})
         text = pymupdf.open(job / "out" / "translated.pdf")[0].get_text()
         self.assertNotIn("CONFIDENTIAL", text)
-        self.assertIn("87.35 m²", text); self.assertIn("PLN 350.00", text)
+        self.assertIn("87,35 m2", text); self.assertIn("350,00 zł", text)   # V38: figures as in the source
         self.assertEqual(sha(job / "input.pdf"), before)
         self.assertTrue(any(w["type"] == "watermark" for w in res["warnings"]))
         self.assertTrue((job / "initial_model.json").exists())   # advanced toolset is on for Polish (Restore / Save progress)
@@ -417,7 +417,7 @@ class Scripts(unittest.TestCase):
         st = Settings(provider="anthropic", model="x", source_lang="pl", target_lang="en", glossary={})
         job, res = self.run_job(make_scripts_pdf(), st, self.MAP, ("pdf", "docx"))
         targets = [p.target for p in pipeline.load_model(job / "model.json").paragraphs()]
-        self.assertIn("87.35 m²", targets[0])               # area converted by rule, unit kept as one glyph
+        self.assertIn("87,35 m²", targets[0])               # area converted by rule, unit kept as one glyph
         self.assertIn("CO<sub>2</sub>", targets[1]); self.assertIn("H<sub>2</sub>O", targets[1])
         page = pymupdf.open(job / "out" / "translated.pdf")[0]
         sizes = {}

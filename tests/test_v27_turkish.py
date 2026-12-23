@@ -214,7 +214,7 @@ class Rules(unittest.TestCase):
 
 
 class Pipeline(unittest.TestCase):
-    """The whole job, with an AI that returns every block unchanged: the numbers and dates must still be converted."""
+    """The whole job, with an AI that returns every block unchanged: dates are converted, figures stay as written (V38)."""
 
     def run_job(self, src, tgt, lines):
         with tempfile.TemporaryDirectory() as temp:
@@ -231,15 +231,15 @@ class Pipeline(unittest.TestCase):
 
     def test_english_to_turkish_job(self):
         text = self.run_job("en", "tr", ["The rent is TRY 650,000 per year.", "Signed on July 1, 2026 with 50% paid in advance."])
-        self.assertIn("650.000 TL", text)
+        self.assertIn("TRY 650,000", text)
         self.assertIn("01 Temmuz 2026", text)
-        self.assertIn("%50", text)
+        self.assertIn("50%", text)
 
     def test_turkish_to_english_job(self):
         text = self.run_job("tr", "en", ["Kira bedeli yillik 650.000 TL dir.", "01 Temmuz 2026 tarihinde 1.234,56 TL odenir."])
-        self.assertIn("TRY 650,000", text)
+        self.assertIn("650.000 TL", text)
         self.assertIn("July 1, 2026", text)
-        self.assertIn("TRY 1,234.56", text)
+        self.assertIn("1.234,56 TL", text)
 
 
 if __name__ == '__main__':

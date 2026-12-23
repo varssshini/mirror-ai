@@ -111,5 +111,40 @@ class Flow(unittest.TestCase):
             self.assertEqual(sent[0]["locked_glossary"], {"Premises": "Locaux"})
 
 
+class ExactFigures(unittest.TestCase):
+    """V38: figures are copied exactly in every language with its own number rules; dates keep their meaning."""
+
+    def conv(self, m, text, src):
+        from app.engine import exact_figures
+        from app.engine.protect import restore
+        p, v, f = exact_figures.protect(m, text, src, {})
+        return restore(p, v), p
+
+    def test_sheet_examples_from_english(self):
+        from app.languages import nl, pl, sv, tr
+        for m in (nl, pl, sv, tr):
+            for t in ("$12,500.00", "5,000 SF", "$120,000", "3.5%", "Section 7.2(b)", "Dallas, TX 75201", "$1.5 million",
+                      "+1 214 555 1234"):
+                self.assertEqual(self.conv(m, t, "en")[0], t, m.__name__)
+
+    def test_other_direction(self):
+        from app.languages import nl, pl, sv, tr
+        for m, src, items in ((nl, "nl", ("€ 1.234,56", "12,5%", "06-12-2026")), (pl, "pl", ("350,00 zł", "87,35 m2", "50,000,00 zł")),
+                              (sv, "sv", ("78 518 kr", "1 234,56", "15 %", "556993-2881", "år 2019")),
+                              (tr, "tr", ("650.000 TL", "₺16.000,00", "%10", "TR12 0006 2000 1234 0006 2978 45"))):
+            for t in items:
+                self.assertEqual(self.conv(m, t, src)[0], t)
+
+    def test_june_12_never_becomes_december_6(self):
+        from app.languages import nl, pl, sv, tr
+        for m, want in ((nl, "06/12/2026"), (pl, "06/12/2026"), (sv, "2026-06-12"), (tr, "12.06.2026")):
+            self.assertEqual(self.conv(m, "06/12/2026", "en")[0], want)
+
+    def test_amount_in_words_check_still_works(self):
+        from app.engine import exact_figures
+        from app.languages import tr
+        self.assertTrue(exact_figures.protect(tr, "616.000,00 TL (OnAltıBinTürkLirası)", "tr")[2])
+
+
 if __name__ == "__main__":
     unittest.main()

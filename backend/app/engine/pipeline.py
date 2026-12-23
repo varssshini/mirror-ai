@@ -14,6 +14,7 @@ from .docx_export import export_docx
 from .model import DocModel
 from .protect import needs_translation, protect, restore
 from .. import languages
+from . import exact_figures
 from .translate import DEFAULT_GLOSSARY, Settings, translate_segments
 from .typeset import render_pdf, render_review
 
@@ -212,28 +213,28 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     unique: dict[str, str] = {}
     for p in paras:
         if dutch_translation:
-            ptext, values, numeric_flags[p.id] = nl.protect(p.source, settings.source_lang, settings.glossary)
+            ptext, values, numeric_flags[p.id] = exact_figures.protect(nl, p.source, settings.source_lang, settings.glossary)
             p.translate = True
         elif polish_translation:
             # dates, amounts and areas are converted by rule (rules 6-9); anything unexpected falls back to V11 protection
             try:
                 if settings.source_lang == "pl" and p.id in scanned_ids:
                     p.source = pl.fix_ocr(p.source)      # "zt" is always "zł"
-                ptext, values, pl_flags = pl.protect(p.source, settings.source_lang, settings.glossary)
+                ptext, values, pl_flags = exact_figures.protect(pl, p.source, settings.source_lang, settings.glossary)
                 numeric_flags[p.id] = pl_flags
             except Exception:  # noqa: BLE001
                 ptext, values = protect(p.source, ocr=p.id in scanned_ids)
         elif swedish_translation:
             # Swedish <-> American English: dates, times, amounts and numbers are converted by rule (sv.py)
             try:
-                ptext, values, sv_flags = swedish.protect(p.source, settings.source_lang, settings.glossary)
+                ptext, values, sv_flags = exact_figures.protect(swedish, p.source, settings.source_lang, settings.glossary)
                 numeric_flags[p.id] = sv_flags
             except Exception:  # noqa: BLE001
                 ptext, values = protect(p.source, ocr=p.id in scanned_ids)
         elif turkish_translation:
             # Turkish <-> English: dates, amounts, percentages and numbers are converted by rule (tr.py)
             try:
-                ptext, values, tr_flags = turkish.protect(p.source, settings.source_lang, settings.glossary)
+                ptext, values, tr_flags = exact_figures.protect(turkish, p.source, settings.source_lang, settings.glossary)
                 numeric_flags[p.id] = tr_flags
             except Exception:  # noqa: BLE001
                 ptext, values = protect(p.source, ocr=p.id in scanned_ids)
