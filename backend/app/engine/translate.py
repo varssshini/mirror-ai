@@ -25,7 +25,7 @@ from . import rule_check
 from .budget import Stopped
 from .protect import check
 from .usage import UsageLog
-from ..languages.common_rules import MANDATORY_RULES
+from ..languages.common_rules import ENGLISH_FIGURES_RULES, MANDATORY_RULES
 
 log = logging.getLogger("translate")
 
@@ -472,6 +472,8 @@ def translate_segments(segments: list[dict], s: Settings,
         from ..languages import tr as turkish_rules
         system += "\n" + turkish_rules.TO_TURKISH
     system += MANDATORY_RULES                            # the client's rulebook: every language, always last
+    if s.target_lang == "en" and s.source_lang != "en":
+        system += ENGLISH_FIGURES_RULES
     validator = nl.validate if dutch and s.provider != "none" else check
     order = {seg["id"]: i for i, seg in enumerate(segments)}
     by_id = {seg["id"]: seg for seg in segments}

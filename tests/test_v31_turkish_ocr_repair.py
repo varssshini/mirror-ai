@@ -175,7 +175,7 @@ class Job(unittest.TestCase):
             with patch("app.engine.translate.make_provider", return_value=Capture(s)), \
                     patch.dict("os.environ", {"MIRROR_TR_REREAD": "0"}):
                 run(f, s, ["pdf"], True, "Test", lambda *a: None)
-            self.assertIn("11.776,00 TL", pymupdf.open(f / "out" / "translated.pdf")[0].get_text())
+            self.assertIn("TRY 11,776.00", pymupdf.open(f / "out" / "translated.pdf")[0].get_text())
 
 
 if __name__ == '__main__':

@@ -189,6 +189,9 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         warnings.extend(doc_fixes.repair_ibans(model))
         warnings.extend(doc_fixes.unify_repeats(model))
 
+    if settings.target_lang == "en" and settings.source_lang != "en" and settings.provider != "none":
+        from . import english_figures
+        english_figures.prepare(model)                  # V42
     # ---- translation, de-duplicated (headers/footers repeat on every page)
     paras = [p for p in model.paragraphs() if p.translate]
     scanned_ids = {p.id for pm in model.pages if pm.kind == "scanned" for p in pm.paragraphs}
@@ -310,6 +313,10 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
             if word:
                 p.translate, p.target, p.flags = True, word, []
 
+    if settings.target_lang == "en" and settings.source_lang != "en" and settings.provider != "none":
+        from . import english_figures                    # V42: money and areas the English way, before the layout is fitted
+        warnings.extend(english_figures.apply(model, settings.source_lang))
+        flagged = sum(bool(p.flags) for p in model.paragraphs())
     if adv_translation and {"sv", "fr", "tr"} & {settings.source_lang, settings.target_lang}:
         from .sv_layout import shrink_to_fit            # Swedish / French / Turkish only: slightly smaller type before giving up on a block
         shrink_to_fit(model)

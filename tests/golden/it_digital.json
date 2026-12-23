@@ -74,7 +74,7 @@
     253.3
    ],
    "source": "Il conduttore paga mensilmente un canone di 1.234,56 euro al locatore.",
-   "target": "The tenant pays a monthly rent of 1.234,56 euro to the landlord.",
+   "target": "The tenant pays a monthly rent of €1,234.56 to the landlord.",
    "flags": [],
    "translate": true,
    "fit": {
@@ -138,7 +138,7 @@
   "shrunk": 0,
   "overflow": 0
  },
- "render_md5": "a532d8b93fe4db41884c0778cdb30830",
+ "render_md5": "19641663613bcc1ea36fdc59d9b15b67",
  "files": [
   "translated.pdf"
  ]

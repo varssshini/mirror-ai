@@ -104,7 +104,7 @@ class Pipeline(unittest.TestCase):
     def test_swedish_to_english_end_to_end(self):
         paras = self.run_job(["2019-07-01", "Hyran är 78 518 kr per manad."], "sv", "en")
         self.assertEqual(paras[0].target, "July 1, 2019")                     # a pure date is converted, not sent
-        self.assertIn("78 518 kr", paras[1].target)
+        self.assertIn("SEK 78,518", paras[1].target)
 
     def test_english_to_swedish_end_to_end(self):
         paras = self.run_job(["03/04/2026", "The rent is $1,234.56 per month."], "en", "sv")

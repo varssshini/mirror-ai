@@ -5,7 +5,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "backend"))
 from app.engine import translate as T
 from app.engine.rule_check import findings as F
-from app.languages.common_rules import MANDATORY_RULES
+from app.languages.common_rules import ENGLISH_FIGURES_RULES, MANDATORY_RULES
 
 
 def job(answers, text, src="en", tgt="fr", **kw):
@@ -39,7 +39,8 @@ class Everywhere(unittest.TestCase):
                 s = T.Settings("gemini", "x", source_lang=src, target_lang=tgt, glossary={})
                 with patch("app.engine.translate.make_provider", return_value=Cap(s)):
                     T.translate_segments([{"id": "s0", "text": "Hello"}], s)
-                self.assertTrue(seen["s"].endswith(MANDATORY_RULES), (src, tgt))
+                last = MANDATORY_RULES + (ENGLISH_FIGURES_RULES if tgt == "en" else "")      # V42
+                self.assertTrue(seen["s"].endswith(last), (src, tgt))
 
 
 class Checks(unittest.TestCase):

@@ -71,7 +71,7 @@
     258.0
    ],
    "source": "Le locataire paie mensuellement un loyer de 1.234,56 euros au bailleur.",
-   "target": "The tenant pays a monthly rent of 1.234,56 euros to the landlord.",
+   "target": "The tenant pays a monthly rent of €1,234.56 to the landlord.",
    "flags": [],
    "translate": true,
    "fit": {
@@ -165,7 +165,7 @@
   "shrunk": 0,
   "overflow": 0
  },
- "render_md5": "0ae15c2fca3066ffe35c1b437cafd608",
+ "render_md5": "40686851c573f9af388e8768164bb185",
  "files": [
   "translated.pdf"
  ]

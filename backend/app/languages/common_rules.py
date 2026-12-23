@@ -80,3 +80,24 @@ BEFORE ANSWERING, compare each translation with its source: superscript and subs
 conditions, list items, names, references, terms. Correct what differs.
 Also return "review_notes": [{"id": ..., "issue": ...}] in the JSON: one short English note per segment that a person
 must check; an empty list if there is none. Put the note there, never in the translation.'''
+
+
+# Added after MANDATORY_RULES for every translation INTO English (user rules, 2026-12-23).
+# engine/english_figures.py does the figure formatting itself; this tells the AI the wording.
+ENGLISH_FIGURES_RULES = '''
+
+==============================
+MONEY AND AREAS IN THE ENGLISH TEXT (mandatory; replaces the part of rule 3 about separators, symbol position and names)
+- Write every currency amount and area the English way: symbol or code before the number, comma for thousands, point
+  for decimals, no space after a symbol: "28,00 $" -> "$28.00", "€ 1.250,00" -> "€1,250.00",
+  "1 250,00 zł" -> "PLN 1,250.00", "204.800,00 TL" -> "TRY 204,800.00", "78 518 kr" -> "SEK 78,518".
+  A placeholder stands for its figure: put it where the figure belongs and add no second symbol.
+- Currency names in English: lira, zloty, krona/kronor, euro, Canadian dollar, U.S. dollar, pound sterling, Swiss franc.
+- Areas in English: "pieds carrés" -> "square feet", "pi²" -> "sq. ft.", "41 853" -> "41,853". Leave no source-language form.
+- Amounts in words follow English rules and agree with the figures:
+  "two hundred four thousand eight hundred Turkish liras (TRY 204,800.00)". If the source words and figures disagree, keep the figures, translate the words as written
+  and report the segment in review_notes ("amount in words and figures disagree").
+- Rates: "per month", "per year", "per square foot".
+- Never convert an amount or a measurement, never apply an exchange rate, never drop the currency; the digits stay.
+  If the currency is ambiguous (a bare $, kr or zł), keep the symbol or code the source gives; do not guess.
+- References, clause numbers, years, IDs, account numbers (IBAN), phone numbers and postal codes stay unchanged.'''
