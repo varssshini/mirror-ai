@@ -322,9 +322,9 @@ class JobStore:
         changed = 0
         scan_edit = False
         from .engine.rich_editor import validate_edit, plain
-        from .languages.features import advanced as direction
+        from .languages.features import advanced as direction, editor_page
         dutch = direction(model.source_lang, model.target_lang)
-        pages = {p.id: pm for pm in model.pages for p in pm.paragraphs}
+        pages = {p.id: editor_page(model, pm) for pm in model.pages for p in pm.paragraphs}
         if not dutch and any(e.get("rich") is not None or e.get("reset") for e in edits):
             raise ValueError("Rich editing is available only for Dutch-English jobs")
         initial_path = job.dir / "initial_model.json"

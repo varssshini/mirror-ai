@@ -20,7 +20,7 @@ def is_added(p: Paragraph) -> bool:
 def make_block(model: DocModel, page: int, fx: float = 0.5, fy: float = 0.5, text: str = "New text") -> Paragraph:
     """Create the block, append it to the page and return it. fx, fy: where the block's top-left corner goes, as a
     fraction (0..1) of the page width / height. Raises ValueError if the block cannot go there."""
-    from ..languages.features import advanced
+    from ..languages.features import advanced, editor_page
     if not advanced(model.source_lang, model.target_lang) or {model.source_lang, model.target_lang} & FROZEN:
         raise ValueError("Adding a block is not available for this language pair.")
     if not isinstance(page, int) or not 0 <= page < len(model.pages):
@@ -43,6 +43,6 @@ def make_block(model: DocModel, page: int, fx: float = 0.5, fy: float = 0.5, tex
     import html
     p.rich = validate_edit({"rich": {"html": html.escape(text), "box": box, "size": size, "spacing": 1.15, "indent": 0,
                                      "family": family, "align": "left", "color": 0, "bold": False, "italic": False,
-                                     "deleted": False}}, p, pm)
+                                     "deleted": False}}, p, editor_page(model, pm))
     pm.paragraphs.append(p)
     return p

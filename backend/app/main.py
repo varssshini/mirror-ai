@@ -241,7 +241,7 @@ def segments(job_id: str):
         raise HTTPException(409, "Segments are available once the translation has finished.")
     model = pipeline.load_model(path)
     out = []
-    from .languages.features import advanced
+    from .languages.features import advanced, editor_page
     dutch = advanced(model.source_lang, model.target_lang)
     initial_path = job.dir / "initial_model.json"
     originals = {p.id:p for p in pipeline.load_model(initial_path).paragraphs()} if dutch and initial_path.exists() else {}
@@ -254,7 +254,7 @@ def segments(job_id: str):
                 "rich": p.rich, "size": p.size, "family": p.family, "color": p.color, "bold": p.bold, "italic": p.italic,
                 "align": p.align, "avail": p.avail, "pitch": p.pitch,
                 "dutch": dutch, "added": p.id.startswith("added-"),
-                **({"protected": pm.protected} if dutch else {}),
+                **({"protected": editor_page(model, pm).protected} if dutch else {}),
                 **({"initial_segment": {"target": old.target if old.translate else None, "source": old.source,
                     "bbox": old.bbox, "page_size": [pm.width, pm.height], "fit": old.fit,
                     "size": old.size, "family": old.family, "align": old.align, "color": old.color, "pitch": old.pitch,

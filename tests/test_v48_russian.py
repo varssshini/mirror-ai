@@ -240,6 +240,25 @@ class WholeRun(unittest.TestCase):
         got, result = run(page_pdf([(60, 100, "The Tenant shall pay the rent by February 1, 2025.")]), "en", "ru", Ai)
         self.assertEqual([t.replace("\xa0", " ") for t in got], ["Арендатор обязан вносить арендную плату до 1 февраля 2025 г."])
 
+    def test_a_stamp_does_not_push_the_text_down_in_the_editor(self):
+        """V49: the editor took the stamp at the foot of a page for a letterhead and piled all blocks up below it."""
+        from types import SimpleNamespace as P
+        from app.engine import edit_unchanged
+        from app.engine.model import Paragraph
+        from app.engine.rich_editor import validate_edit
+        from app.languages.features import editor_page
+        head, stamp, plan = (0, 0, 595, 80), (64, 660, 172, 769), (81, 196, 548, 431)
+        pm = P(number=0, width=595, height=842, protected=[head, stamp, plan])
+        p = Paragraph(id="p0-1", page=0, bbox=(60, 300, 300, 320), avail=(60, 300, 300, 320), source="а", lines=[], size=11, target="Text")
+        page = editor_page(P(source_lang="ru", target_lang="en"), pm)
+        self.assertEqual(page.protected, [head]); self.assertEqual(len(pm.protected), 3)        # the cleaner still sees all
+        self.assertEqual(edit_unchanged.shown(p, page)["box"][1], 300)
+        validate_edit({"rich": {"html": "Text", "box": [60, 700, 300, 720]}}, p, page)           # moving over a stamp is allowed
+        with self.assertRaises(ValueError):
+            validate_edit({"rich": {"html": "Text", "box": [60, 40, 300, 60]}}, p, page)
+        for src in ("sv", "fr", "tr", "nl", "pl"):
+            self.assertIs(editor_page(P(source_lang=src, target_lang="en"), pm), pm)
+
     def test_russian_has_the_full_editor(self):
         self.assertIn("ru", ADVANCED)
 

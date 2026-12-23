@@ -1,7 +1,7 @@
 """Persist Dutch editor drafts independently of rendering (atomic replacement)."""
 import json, time, os, tempfile, gzip, threading
 from .rich_editor import validate_edit
-from ..languages.features import advanced as direction
+from ..languages.features import advanced as direction, editor_page
 
 _lock=threading.Lock()      # a save and the end of an export may come at the same moment
 
@@ -36,7 +36,7 @@ def read(job_dir, model):
 
 def write(job_dir, model, data):
     if not direction(model.source_lang,model.target_lang):raise ValueError('Drafts are only available for Dutch-English jobs')
-    ids={p.id:(p,pm) for pm in model.pages for p in pm.paragraphs}
+    ids={p.id:(p,editor_page(model,pm)) for pm in model.pages for p in pm.paragraphs}
     def snapshot(entries):
         if not isinstance(entries,list) or len(entries)!=len(ids):raise ValueError('Draft does not match this document')
         result=[];seen=set()
