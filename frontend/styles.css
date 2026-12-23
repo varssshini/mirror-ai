@@ -415,3 +415,10 @@ legend { padding: 0; margin-bottom: 8px; }
 .rich-context-menu button:hover:not(:disabled), .rich-context-menu button:focus-visible { background: #e8f0fe; outline: none; }
 .rich-context-menu button:disabled { color: #9aa1ab; cursor: default; }
 .rich-context-menu hr { margin: 4px 0; border: 0; border-top: 1px solid #e1e4e8; }
+
+/* local translation models (V44) */
+.local-models { font-size: 13.5px; margin-top: var(--s2); }
+.local-models summary { cursor: pointer; font-weight: 600; }
+.local-models table { width: 100%; border-collapse: collapse; }
+.local-models th, .local-models td { text-align: left; padding: 4px 8px 4px 0; border-top: 1px solid var(--rule); vertical-align: top; }
+.local-models code { overflow-wrap: anywhere; user-select: all; }

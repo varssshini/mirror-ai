@@ -41,7 +41,7 @@ class UsageLog:
         self.on_update = None  # lets the app show the figures on screen
 
     def _cost(self, model: str, tin: int, tout: int, read: int, write: int):
-        if self.provider == "none":
+        if self.provider in ("none", "local"):
             return 0.0
         # exact name, or the same name without a date suffix (never a loose prefix match)
         p = self.prices.get(model) or self.prices.get(re.sub(r"-(\d{8}|\d{4}-\d{2}-\d{2})$", "", model))
@@ -56,7 +56,7 @@ class UsageLog:
         reported = isinstance(meta.get("tokens in"), int)
         tin, tout = _int(meta.get("tokens in")), _int(meta.get("tokens out"))
         read, write = _int(meta.get("cache read")), _int(meta.get("cache write"))
-        cost = self._cost(model, tin, tout, read, write) if reported or self.provider == "none" else None
+        cost = self._cost(model, tin, tout, read, write) if reported or self.provider in ("none", "local") else None
         with self.lock:
             self.calls.append({"n": n, "model": model, "in": tin + read + write, "out": tout,
                                "cost": cost, "reported": reported, "error": error,

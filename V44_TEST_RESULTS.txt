@@ -1,0 +1,13 @@
+V44 test results (2026-12-23)
+
+Unit tests: 237 run in three parallel parts. 5 failures and 1 error, all present before this change (Tesseract / this
+machine): test_it_scan, test_nl_scan_with_pen_signature, 4 x test_v13.Watermarks.
+
+Really run on this computer (llama.cpp, no graphics card), two short sample leases, French and Turkish into English:
+- Tencent HY-MT1.5 1.8B (Q4_K_M): 10 s and 6 s
+- Google TranslateGemma 4B (Q4_K_M): 24 s and 13 s
+All figures came back right. Faults found and fixed: a title answered in Chinese, a currency written twice.
+
+NOT run, only checked against a stand-in server with the format from the makers' pages:
+TranslateGemma 12B / 27B, HY-MT1.5 7B, Hy-MT3 30B-A3B, PLaMo 3 Translate 31B, MADLAD-400 10B, and Ollama itself.
+MADLAD through llama.cpp's server is the least certain: no page read says which address it answers on.

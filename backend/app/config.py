@@ -6,6 +6,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv, set_key, unset_key
 
+from .engine.local_llm import DEFAULT_URL, PRESETS
+
 ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = ROOT / ".env"
 STORAGE = Path(os.getenv("DOC_STORAGE", ROOT / "storage"))
@@ -45,6 +47,12 @@ PROVIDERS = [
         "default_model": "", "suggested": [], "key_hint": "optional for local servers", "key_url": "",
     },
     {
+        "id": "local", "label": "Local model", "vendor": "Offline",
+        "key_env": "LOCAL_API_KEY", "model_env": "LOCAL_MODEL", "base_url_env": "LOCAL_BASE_URL",
+        "default_model": "", "suggested": [p["name"] for p in PRESETS], "presets": PRESETS,
+        "key_hint": "usually empty", "key_url": "",
+    },
+    {
         "id": "none", "label": "Layout check", "vendor": "No AI, free",
         "key_env": "", "model_env": "", "default_model": "layout-check", "suggested": [],
     },
@@ -64,7 +72,7 @@ def api_key(provider: str) -> str:
 def base_url(provider: str) -> str:
     p = PROVIDER_BY_ID.get(provider, {})
     env = p.get("base_url_env")
-    return os.getenv(env, "") if env else ""
+    return (os.getenv(env, "") if env else "") or (DEFAULT_URL if provider == "local" else "")
 
 
 def default_model(provider: str) -> str:
@@ -73,7 +81,7 @@ def default_model(provider: str) -> str:
 
 
 def configured(provider: str) -> bool:
-    if provider == "none":
+    if provider in ("none", "local"):                    # no key; the server is checked when its models are listed
         return True
     if provider == "compatible":
         return bool(base_url(provider))
@@ -104,6 +112,7 @@ def provider_public(p: dict) -> dict:
     return {
         "id": p["id"], "label": p["label"], "vendor": p["vendor"], "configured": configured(p["id"]),
         "key_masked": mask(api_key(p["id"])), "model": default_model(p["id"]), "suggested": p["suggested"],
-        "needs_key": bool(p.get("key_env")) and p["id"] != "compatible", "has_base_url": bool(p.get("base_url_env")),
+        "needs_key": bool(p.get("key_env")) and p["id"] not in ("compatible", "local"), "has_base_url": bool(p.get("base_url_env")),
         "base_url": base_url(p["id"]), "key_hint": p.get("key_hint", ""), "key_url": p.get("key_url", ""),
+        "presets": p.get("presets", []),
     }

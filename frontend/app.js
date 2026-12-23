@@ -221,6 +221,7 @@ async function selectEngine(id, initial = false) {
   const note = $("#engine-note");
   if (id === "none") note.textContent = "Redraws the original text in place. Use it to check that the layout comes back right before you pay for a translation.";
   else if (!p.configured) note.innerHTML = `No ${esc(p.label)} key on this computer yet. <button type="button" data-open-settings="${id}">Add key</button>`;
+  else if (id === "local") note.textContent = `Looking for the model server at ${p.base_url}…`;
   else note.textContent = `Key ${p.key_masked} is ready.`;
   note.querySelector("[data-open-settings]")?.addEventListener("click", () => openSettings(id));
   const dl = $("#model-options");
@@ -231,6 +232,12 @@ async function selectEngine(id, initial = false) {
       if (state.provider !== id) return;
       dl.replaceChildren(...r.models.map((m) => new Option(m, m)));
       if (r.error) note.textContent = r.error;
+      if (id === "local") {
+        if (r.live) note.textContent = `Connected to ${p.base_url}: ${r.models.length} model(s) ready. The document is sent only to this address.`;
+        else note.innerHTML = `${esc(r.error || "No model found.")} <button type="button" data-open-settings="local">Set up</button>`;
+        note.querySelector("[data-open-settings]")?.addEventListener("click", () => openSettings("local"));
+        if (r.live && !model.value) model.value = p.suggested.find((m) => r.models.includes(m)) || r.models[0];
+      }
       if (r.live && model.value && !r.models.includes(model.value)) {
         const pick = p.suggested.find((m) => r.models.includes(m)) || r.models[0];
         if (pick) model.value = pick;
@@ -619,7 +626,7 @@ function openSettings(focusId) {
     f.dataset.id = p.id;
     f.innerHTML = `
       <div class="prov-head"><h3>${esc(p.label)} <small>${esc(p.vendor)}</small></h3>
-        <span class="prov-state ${p.configured ? "ok" : ""}">${p.configured ? (p.key_masked ? `Key ${esc(p.key_masked)}` : "Ready") : "Not set up"}</span></div>
+        <span class="prov-state ${p.configured ? "ok" : ""}">${p.configured ? (p.key_masked ? `Key ${esc(p.key_masked)}` : p.id === "local" ? "No key needed" : "Ready") : "Not set up"}</span></div>
       <div class="row">
         ${p.has_base_url ? `<div class="field"><label for="url-${p.id}">Base URL</label><input id="url-${p.id}" name="base_url" type="url" placeholder="http://localhost:11434/v1" value="${esc(p.base_url)}" /></div>` : ""}
         <div class="field"><label for="key-${p.id}">API key</label><input id="key-${p.id}" name="api_key" type="password" autocomplete="off" spellcheck="false" placeholder="${p.configured && p.key_masked ? "Paste a new key to replace" : esc(p.key_hint)}" /></div>
@@ -629,12 +636,15 @@ function openSettings(focusId) {
       <div class="row" style="justify-content:space-between">
         ${p.key_url ? `<a class="prov-link" href="${esc(p.key_url)}" target="_blank" rel="noopener">Where do I get a key?</a>` : "<span></span>"}
         ${p.configured && p.key_masked ? `<button type="button" class="btn-plain prov-link" data-remove>Remove key</button>` : ""}
-      </div>`;
+      </div>
+      ${p.presets?.length ? `<details class="local-models"><summary>Translation models and how to get them</summary>
+        <p>Install Ollama, run the command once while online, then pick the model on the start page. LM Studio, llama.cpp and vLLM also work: enter their address above. A model on another computer of your network works the same way, for example http://192.168.1.20:11434/v1.</p>
+        <table><thead><tr><th>Model</th><th>Size</th><th>Command</th></tr></thead><tbody>${p.presets.map((m) => `<tr><td>${esc(m.label)}</td><td>${esc(m.size)}</td><td>${m.name.startsWith("madlad") ? "llama.cpp server, see the V44 notes" : `<code>ollama pull ${esc(m.name)}</code>`}</td></tr>`).join("")}</tbody></table></details>` : ""}`;
     const save = async (body) => {
       try {
         const updated = await api(`/api/providers/${p.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         Object.assign(p, updated);
-        toast(updated.configured ? `${p.label} is ready` : `${p.label} settings saved`);
+        toast(updated.configured && p.id !== "local" ? `${p.label} is ready` : `${p.label} settings saved`);
         openSettings(p.id);
         buildEngines();
       } catch (e) { toast(e.message, true); }
@@ -651,7 +661,8 @@ function openSettings(focusId) {
     return f;
   }));
   if (!dlg.open) dlg.showModal();
-  if (focusId) $(`#key-${focusId}`)?.focus();
+  if (focusId === "local") { $(".prov[data-id=local] details").open = true; $("#url-local").focus({ preventScroll: true }); $(".prov[data-id=local]").scrollIntoView(); }
+  else if (focusId) $(`#key-${focusId}`)?.focus();
 }
 $("#open-settings").addEventListener("click", () => openSettings());
 

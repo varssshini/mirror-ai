@@ -127,6 +127,11 @@ async def create_job(
     model = model.strip() or config.default_model(provider)
     if not model:
         raise HTTPException(400, "Choose a model.")
+    if provider == "local":
+        from .engine.local_llm import unsupported
+        problem = unsupported(model, source_lang, target_lang)
+        if problem:
+            raise HTTPException(400, problem)
     file_terms = ""
     if glossary_file and glossary_file.filename:
         raw = await glossary_file.read()

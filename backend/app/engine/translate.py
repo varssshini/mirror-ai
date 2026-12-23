@@ -21,7 +21,7 @@ from typing import Callable, Optional
 
 from .. import languages
 from . import glossary as terms_list
-from . import rule_check
+from . import local_llm, rule_check
 from .budget import Stopped
 from .protect import check
 from .usage import UsageLog
@@ -121,7 +121,7 @@ def build_system_prompt(src: str, tgt: str, glossary: dict[str, str], domain: st
 
 @dataclass
 class Settings:
-    provider: str            # anthropic | openai | gemini | compatible | none
+    provider: str            # anthropic | openai | gemini | compatible | local | none
     model: str
     api_key: str = ""
     base_url: str = ""
@@ -136,6 +136,7 @@ class Settings:
     ocr: bool = False        # some pages are scans: tell the model to expect OCR errors
     document: str = ""       # file name shown in the credit usage log
     on_usage: Optional[Callable] = None  # receives the running token and cost totals
+    token_values: Optional[dict] = None  # {segment id: protected figures}; used by local translation models only
     gate: Optional[object] = None  # BudgetGate: asks the user before spending past the limit
 
 
@@ -427,6 +428,11 @@ def make_provider(s: Settings) -> Provider:
         if not s.base_url:
             raise TranslationError("An OpenAI-compatible provider needs a base URL.")
         return OpenAIProvider(s)
+    if s.provider == "local":
+        s.base_url = s.base_url or local_llm.DEFAULT_URL
+        if local_llm.family(s.model) == "generic":       # an ordinary chat model: the normal prompt with all the rules
+            return OpenAIProvider(s)
+        return local_llm.LocalProvider(s, LANGUAGES)
     raise TranslationError(f"Unknown provider {s.provider}")
 
 
@@ -504,7 +510,9 @@ def translate_segments(segments: list[dict], s: Settings,
         for sid in results:
             if cache.get(notes_key(by_id[sid]["text"])):
                 review[sid] = cache.get(notes_key(by_id[sid]["text"]))
-    batches = list(_batches(todo))
+    # a local translation model ignores notes and has already tried every way itself: asking again would change nothing
+    once = s.provider == "local" and local_llm.family(s.model) != "generic"
+    batches = list(_batches(todo, max_items=6) if once else _batches(todo))      # local: small steps, saved after each
     done = len(segments) - len(todo)
     log.usage.cached_segments = done
     if progress and done:
@@ -595,6 +603,9 @@ def translate_segments(segments: list[dict], s: Settings,
         if n:
             log.validation(n, notes or ["all segments OK"])
         errs = {}
+        if once:
+            errs = {b["id"]: ["the local model could not translate this block without losing a figure or mark"] for b in bad}
+            bad = []
         # retry failures one by one with an explicit reminder
         for b in bad:
             try:
@@ -616,7 +627,7 @@ def translate_segments(segments: list[dict], s: Settings,
         # a translation that seems to break a mandatory rule is asked for once more, with the reason
         for b in batch:
             sid = b["id"]
-            broken = broken_rules(sid, good[sid]) if sid in good and sid not in errs else []
+            broken = broken_rules(sid, good[sid]) if sid in good and sid not in errs and not once else []
             if not broken:
                 continue
             old_note = review.get(sid)
@@ -680,14 +691,14 @@ def translate_segments(segments: list[dict], s: Settings,
     for sid, text in results.items():                    # what a person must look at (shown as a flag in the editor)
         notes = [f"Rule check: {m}" for m in broken_rules(sid, text)]
         if review.get(sid):
-            notes.append(f"Unclear source, please check: {review[sid]}")
+            notes.append(review[sid] if review[sid].startswith("Local model:") else f"Unclear source, please check: {review[sid]}")
         if notes:
             problems[sid] = problems.get(sid, []) + notes
     return results, problems
 
 
 def _friendly(e: Exception, model: str = "") -> str:
-    if isinstance(e, TranslationError):
+    if isinstance(e, (TranslationError, local_llm.LocalServerError)):
         return str(e)
     msg = str(e)
     name = type(e).__name__
@@ -711,6 +722,11 @@ def list_models(provider: str, api_key: str, base_url: str = "") -> list[str]:
         import anthropic
         c = anthropic.Anthropic(api_key=api_key or None, timeout=20)
         return [m.id for m in c.models.list(limit=100)]
+    if provider == "local":
+        found = local_llm.list_local_models(base_url, api_key)
+        if not found:
+            raise TranslationError("The local server is running but has no model yet. Settings lists the download commands.")
+        return found
     if provider in ("openai", "gemini", "compatible"):
         import openai
         url = base_url or (GEMINI_BASE if provider == "gemini" else None)

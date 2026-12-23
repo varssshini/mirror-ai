@@ -270,6 +270,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         glossary.update(profile.GLOSSARY if settings.target_lang == "en" else {})
     glossary.update(settings.glossary or {})
     settings.glossary = glossary
+    if settings.provider == "local":                     # translation models work better with the real figures
+        settings.token_values = {unique[t]: v for t, v in protected_map.values() if t in unique}
 
     label = "Checking layout (no AI)" if settings.provider == "none" else f"Translating with {settings.model}"
     progress("translate", 20, f"{label}: {len(segments)} segments")
@@ -318,6 +320,10 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     if settings.target_lang == "en" and settings.source_lang != "en" and settings.provider != "none":
         from . import english_figures                    # V42: money and areas the English way, before the layout is fitted
         warnings.extend(english_figures.apply(model, settings.source_lang))
+        if settings.provider == "local":
+            from .local_llm import one_currency
+            for p in model.paragraphs():
+                p.target = one_currency(p.target) if p.target else p.target
         flagged = sum(bool(p.flags) for p in model.paragraphs())
     from . import house_style                            # V43: Calibri, 12 pt headers, 11 pt text, every language
     house = settings.provider != "none" and house_style.available()
@@ -358,7 +364,7 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         warnings.append({"type": "flagged", "count": flagged,
                          "message": f"{flagged} segment(s) need a look (missing placeholder or failed translation)."})
     ruled = [(pm.number + 1, p) for pm in model.pages for p in pm.paragraphs
-             if any(f.startswith(("Rule check:", "Unclear source,")) for f in p.flags)]
+             if any(f.startswith(("Rule check:", "Unclear source,", "Local model:")) for f in p.flags)]
     if ruled:
         warnings.append({"type": "rule_check", "count": len(ruled), "pages": sorted({n for n, _ in ruled}),
                          "message": f"Mandatory translation rules: {len(ruled)} segment(s) must be checked by a person "
