@@ -25,7 +25,7 @@ from .typeset import BASE14, _font, paragraph_text, plan_paragraph
 
 W_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 WP_NS = 'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'
-FAMILY_FONT = {"serif": "Times New Roman", "sans": "Arial", "mono": "Courier New"}
+FAMILY_FONT = {"serif": "Times New Roman", "sans": "Arial", "mono": "Courier New", "calibri": "Calibri"}
 SLACK_PT = 1.0          # extra width for centred / right-aligned text (their edges must stay put)
 JUSTIFY_DRIFT = 4.0     # how far a justified paragraph's right edge may move to keep the PDF's line breaks
 JC = {"left": "left", "center": "center", "right": "right", "justify": "both"}
@@ -226,6 +226,9 @@ def _rich_items(p, page_h: float) -> list[_Item]:
 def _plan_like_pdf(p, text: str, pm, advanced_pair: bool, planner=None):
     """The plan the PDF was typeset with: advanced language pairs use dutch_layout (Turkish its own, tr_layout), the
     rest plan_paragraph. Word must start from the same lines, size and pitch as the PDF or its layout drifts from it."""
+    if p.family == "calibri":
+        from .house_style import plan as house_plan
+        return house_plan(p, text, pm)
     if advanced_pair:
         from .dutch_layout import plan as dutch_plan
         try:

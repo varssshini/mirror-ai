@@ -1,0 +1,11 @@
+V43 full test run (2026-12-23), clean copy without the unfinished French files.
+Remaining failures need Tesseract / depend on this machine and were present before.
+
+ERROR: test_it_scan (test_lock_nl_it.Lock.test_it_scan)
+FAIL: test_nl_scan_with_pen_signature (test_lock_nl_it.Lock.test_nl_scan_with_pen_signature)
+FAIL: test_alpha_image_deleted_not_painted_over (test_v13.Watermarks.test_alpha_image_deleted_not_painted_over)
+FAIL: test_diagonal_text (test_v13.Watermarks.test_diagonal_text)
+FAIL: test_shared_form_overlay_all_pages (test_v13.Watermarks.test_shared_form_overlay_all_pages)
+FAIL: test_transparent_text (test_v13.Watermarks.test_transparent_text)
+Ran 224 tests in 131.805s
+FAILED (failures=5, errors=1, skipped=8)

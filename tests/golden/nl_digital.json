@@ -20,13 +20,13 @@
      50.0,
      134.9499969482422,
      208.67599487304688,
-     154.9
+     154.2
     ],
     "indent": 0.0,
     "lines": 1,
     "overflow": false,
     "scale": 1.0,
-    "size": 14.0,
+    "size": 12.0,
     "spacing": 1.22
    }
   },
@@ -139,11 +139,11 @@
     "box": [
      50.0,
      338.17498779296875,
-     194.27597045898438,
-     367.27000000000004
+     198.27597045898438,
+     353.85
     ],
     "indent": 0.0,
-    "lines": 2,
+    "lines": 1,
     "overflow": false,
     "scale": 1.0,
     "size": 11.0,
@@ -162,7 +162,7 @@
   "shrunk": 0,
   "overflow": 0
  },
- "render_md5": "d4cdb92e837fc7c75a3824cbbe89da9a",
+ "render_md5": "bcc3edb62774f974a4fb08a4d5b895d9",
  "files": [
   "translated.pdf"
  ]

@@ -54,6 +54,8 @@ def render_outputs(job_dir: Path, model: DocModel, outputs: list[str], title: st
     if progress:
         progress("render", 90, "Typesetting the translated PDF")
     pdf_path = out_dir / "translated.pdf"
+    from .house_style import reflow_model
+    reflow_model(model)                                  # V43: fixed type sizes, so text below a longer block moves
     render_pdf(model, clean, str(pdf_path))
     files["pdf"] = pdf_path.name
     if "review" in outputs:
@@ -317,13 +319,15 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         from . import english_figures                    # V42: money and areas the English way, before the layout is fitted
         warnings.extend(english_figures.apply(model, settings.source_lang))
         flagged = sum(bool(p.flags) for p in model.paragraphs())
-    if adv_translation and {"sv", "fr", "tr"} & {settings.source_lang, settings.target_lang}:
+    from . import house_style                            # V43: Calibri, 12 pt headers, 11 pt text, every language
+    house = settings.provider != "none" and house_style.available()
+    if adv_translation and not house and {"sv", "fr", "tr"} & {settings.source_lang, settings.target_lang}:
         from .sv_layout import shrink_to_fit            # Swedish / French / Turkish only: slightly smaller type before giving up on a block
         shrink_to_fit(model)
     if adv_translation:
         from .layout_regions import completeness
         from .tr_layout import preflight                 # blocks grow to fit before they are ever deferred
-        for message in preflight(model)+completeness(model):
+        for message in ([] if house else preflight(model))+completeness(model):     # house sizes are never deferred
             warnings.append({"type":"layout_review","message":message})
         if fixes:                                        # never half original, half translated; list what stays behind
             warnings.extend(doc_fixes.all_or_nothing(model))
@@ -333,6 +337,11 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     progress("clean", 80, "Removing the original text, keeping lines, tables and images")
     make_clean(str(src), doc_fixes.erase_margin(model) if fixes else model, str(job_dir / "clean.pdf"),
                lambda i, n: progress("clean", 80 + 10 * i / n, f"Cleaning page {i} of {n}"))
+    if house:
+        house_style.apply(model)                         # after cleaning, which needs the source's own sizes
+    elif settings.provider != "none":
+        warnings.append({"type": "layout_review", "message": "Calibri is not installed on this computer: the "
+                         "translation was set in the source's own fonts and sizes."})
     files = render_outputs(job_dir, model, outputs, title, progress)
     if dutch:
         save_model(model, job_dir / "initial_model.json")
@@ -357,7 +366,7 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
                                     "on each flagged segment."})
     if overflow:
         warnings.append({"type": "overflow", "count": overflow,
-                         "message": f"{overflow} segment(s) exceed their allocated area. Review the layout before downloading." if dutch else f"{overflow} segment(s) were too long for their box even at 60 % size."})
+                         "message": f"{overflow} segment(s) exceed their allocated area. Review the layout before downloading." if dutch else (f"{overflow} segment(s) do not fit their area at the fixed 11 / 12 pt size. Check them before downloading." if house else f"{overflow} segment(s) were too long for their box even at 60 % size.")})
     return {
         "files": files,
         "warnings": warnings,

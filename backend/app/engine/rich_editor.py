@@ -1,11 +1,12 @@
 """Restricted rich text format for the Dutch editor. No arbitrary HTML is accepted."""
 import html
 import math
+import os
 import re
 from html.parser import HTMLParser
 import pymupdf
 
-FONTS = {'serif':'Times','sans':'Helvetica','mono':'Courier'}
+FONTS = {'serif':'Times','sans':'Helvetica','mono':'Courier','calibri':'Calibri'}
 class Sanitizer(HTMLParser):
     tags = {'b','i','u','strong','em','span','div','p','br','ul','li','font','sup','sub'}
     def __init__(self):
@@ -16,7 +17,7 @@ class Sanitizer(HTMLParser):
         attrs=dict(attrs); styles=[]
         for k,v in [x.split(':',1) for x in attrs.get('style','').split(';') if ':' in x]:
             k=k.strip().lower(); v=v.strip().lower().strip('"\'')
-            if k=='font-family' and v in ('serif','sans-serif','monospace','times','helvetica','courier'): styles.append(f'{k}:{v}')
+            if k=='font-family' and v in ('serif','sans-serif','monospace','times','helvetica','courier','calibri'): styles.append(f'{k}:{v}')
             elif k=='font-size' and re.fullmatch(r'\d+(?:\.\d+)?pt',v) and 4<=float(v[:-2])<=96: styles.append(f'{k}:{v}')
             elif k=='color' and re.fullmatch(r'#[0-9a-f]{6}|rgb\(\s*\d{1,3},\s*\d{1,3},\s*\d{1,3}\)',v): styles.append(f'{k}:{v}')
             elif k=='font-weight' and v in ('bold','normal','700','400'): styles.append(f'{k}:{v}')
@@ -24,7 +25,7 @@ class Sanitizer(HTMLParser):
             elif k=='text-decoration' and v in ('underline','none'): styles.append(f'{k}:{v}')
         if tag=='font':
             if re.fullmatch(r'#[0-9a-fA-F]{6}',attrs.get('color','')): styles.append('color:'+attrs['color'])
-            if attrs.get('face') in ('serif','sans-serif','monospace'): styles.append('font-family:'+attrs['face'])
+            if attrs.get('face') in ('serif','sans-serif','monospace','calibri'): styles.append('font-family:'+attrs['face'])
             tag='span'
         self.out.append('<'+tag+(' style="'+html.escape(';'.join(styles),quote=True)+'"' if styles else '')+'>'); self.stack.append(tag)
     def handle_endtag(self,tag):
@@ -78,20 +79,36 @@ def validate_edit(e,p,pm):
     if not math.isfinite(indent) or abs(indent)>=box[2]-box[0]: raise ValueError('Invalid indentation')
     return dict(html=sanitize(text),box=box,size=size,spacing=spacing,indent=indent,allow_overflow=bool(e.get("accept_warnings")),family=family,align=align,deleted=bool(d.get('deleted')),color=color,bold=bool(d.get('bold',p.bold)),italic=bool(d.get('italic',p.italic)))
 
+def _calibri(d,css):
+    """-> (css with the Calibri files declared, insert_htmlbox arguments), or None when the block does not use Calibri."""
+    if d['family']!='calibri' and 'calibri' not in d['html'].lower(): return None
+    from .typeset import BASE14
+    files={k[1:]:v for k,v in BASE14.items() if k[0]=='calibri'}
+    if len(files)<4: return None
+    faces=''.join(f"@font-face{{font-family:Calibri;src:url({os.path.basename(v)});font-weight:{'bold' if b else 'normal'};"
+                  f"font-style:{'italic' if i else 'normal'}}} " for (b,i),v in files.items())
+    from .calibri_pdf import without_ligatures
+    archive=pymupdf.Archive()
+    for path in files.values(): archive.add(without_ligatures(path),os.path.basename(path))
+    return faces+css, {'archive':archive}
+
 def draw(page,p):
     d=p.rich; box=pymupdf.Rect(d['box'])
     if d['deleted']: return {'deleted':True,'overflow':False,'size':d['size'],'scale':1}
     css=f"body {{font-family:{FONTS[d['family']]};font-size:{d['size']}pt;color:#{d['color']:06x};font-weight:{'bold' if d['bold'] else 'normal'};font-style:{'italic' if d['italic'] else 'normal'};text-align:{d['align']};line-height:{d['spacing']};text-indent:{d.get('indent',0)}pt;margin:0;padding:0;padding-left:{max(0,-d.get('indent',0))}pt}} p,div {{margin:0;padding:0}} ul {{margin:0;padding-left:1.4em}}"
     css+=' sup{font-size:62%;vertical-align:super} sub{font-size:62%;vertical-align:sub}'   # as typeset.py draws them
+    fonts=_calibri(d,css)
+    if fonts: css,extra=fonts
+    else: extra={}
     # Fit strictly, never silently shrink. On overflow fail the save before replacing PDF.
-    spare,scale=page.insert_htmlbox(box,d['html'],css=css,scale_low=1)
+    spare,scale=page.insert_htmlbox(box,d['html'],css=css,scale_low=1,**extra)
     if spare<0:
         if not d.get('allow_overflow'):
             raise ValueError(f'Block {p.id} overflows. Resize it or accept the layout warning.')
         # User-approved overflow may extend downwards but never outside the page.
         # Keep the edited geometry and font size intact; report the rendered extent.
         expanded=pymupdf.Rect(box.x0,box.y0,box.x1,page.rect.height-0.1)
-        spare,scale=page.insert_htmlbox(expanded,d['html'],css=css,scale_low=1)
+        spare,scale=page.insert_htmlbox(expanded,d['html'],css=css,scale_low=1,**extra)
         if spare<0:
             raise ValueError(f'Block {p.id} cannot fit on this page without losing text. Resize it or reduce its font size.')
         return {'overflow':True,'size':d['size'],'scale':scale,'box':[box.x0,box.y0,box.x1,expanded.y1-spare]}

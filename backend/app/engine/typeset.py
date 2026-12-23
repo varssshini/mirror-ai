@@ -24,6 +24,18 @@ BASE14 = {
     ("mono", False, False): "cour", ("mono", True, False): "cobo",
     ("mono", False, True): "coit", ("mono", True, True): "cobi",
 }
+# Calibri, the house font of every translation (V43, house_style.py). Carlito has the same letter widths.
+CALIBRI_FILES = {
+    (False, False): ("calibri.ttf", "Carlito-Regular.ttf"), (True, False): ("calibrib.ttf", "Carlito-Bold.ttf"),
+    (False, True): ("calibrii.ttf", "Carlito-Italic.ttf"), (True, True): ("calibriz.ttf", "Carlito-BoldItalic.ttf"),
+}
+FONT_DIRS = ["C:/Windows/Fonts", "/usr/share/fonts/truetype/crosextra", "/usr/share/fonts/truetype/carlito",
+             "/Library/Fonts", "/System/Library/Fonts/Supplemental"]
+for (_bold, _italic), _names in CALIBRI_FILES.items():
+    _found = next((f"{d}/{n}" for d in FONT_DIRS for n in _names if os.path.exists(f"{d}/{n}")), None)
+    if _found:
+        BASE14[("calibri", _bold, _italic)] = _found
+
 SYSTEM_FALLBACKS = [
     "C:/Windows/Fonts/Nirmala.ttc", "C:/Windows/Fonts/NirmalaUI.ttf", "C:/Windows/Fonts/arial.ttf",
     "C:/Windows/Fonts/seguisym.ttf", "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
@@ -263,6 +275,8 @@ def paragraph_text(p: Paragraph, use_target: bool = True) -> str:
 
 def render_pdf(model: DocModel, clean_path: str, out_path: str, use_target: bool = True) -> None:
     doc = pymupdf.open(clean_path)
+    from .calibri_pdf import fix_text_layer, font_xrefs
+    source_fonts = font_xrefs(doc)
     from ..languages.features import advanced
     dutch = advanced(model.source_lang, model.target_lang)
     import os
@@ -285,7 +299,10 @@ def render_pdf(model: DocModel, clean_path: str, out_path: str, use_target: bool
                 p.fit = draw(page,p)
                 continue
             text = paragraph_text(p, use_target)
-            if dutch and use_target:
+            if p.family == "calibri" and use_target:             # V43: fixed house sizes, never shrunk
+                from .house_style import plan as house_plan
+                plan = house_plan(p, text, pm)
+            elif dutch and use_target:
                 from .tr_layout import planner_for          # dutch_layout.plan for every language except Turkish
                 plan = planner_for(model)(p, text, pm)
             elif polish:
@@ -304,6 +321,9 @@ def render_pdf(model: DocModel, clean_path: str, out_path: str, use_target: bool
                     p.fit["baseline"] = plan.top + plan.b0
                     # Browser needs one line-height per line; reserve it only inside the page.
                     p.fit["box"][3] = min(pm.height, max(p.fit["box"][3], plan.top + len(plan.lines) * plan.pitch))
+    if any(p.family == "calibri" or (p.rich and "calibri" in p.rich.get("html", "").lower()) for p in model.paragraphs()):
+        doc.subset_fonts()                                       # keep only the Calibri letters that are used
+        fix_text_layer(doc, source_fonts)
     doc.set_metadata({**(doc.metadata or {}), "producer": "Doc Translation Studio"})
     doc.save(out_path, garbage=3, deflate=True)
 

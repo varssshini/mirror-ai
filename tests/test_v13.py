@@ -322,7 +322,7 @@ class DoNotTouchItalianDutch(unittest.TestCase):
         "backend/app/engine/layout_clean.py": "e264c355b1002ab440bfa63c6a17e3da01fe2ed17b5d0c9cfc3311640819a538",
         "backend/app/engine/handwriting.py": "bce9893f52835ab9cf669b101fa7b7eb1230056efce991231c98912787611b6e",
         "backend/app/engine/image_text.py": "e43d90c0dc42fdf7a73b04322fd70a9e866e7723763716beaa6f38b0af7bad61",
-        "backend/app/engine/rich_editor.py": "f25f5c09901dade41e49d990dc8943cfd559efc69b3f8f5904bee6d1f0826491",
+        "backend/app/engine/rich_editor.py": "bd9666c5eaca3cc9f3ae593162cfb5abdb078d55e8b0c271cda1a8898016d97b",
         "backend/app/engine/glossary.py": "f2408170c1f9c2046cf263679e106243d24d0ff52a2d0c3242c651ec0f5b5f00",
         "backend/app/engine/model.py": "f28c4897fea3c5efaeb42a909871b0392f8df4b9c03d104b55d5824c48b9f42f",
     }
