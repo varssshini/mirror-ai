@@ -45,6 +45,19 @@ def load_model(path: Path) -> DocModel:
     return DocModel.from_json(json.loads(path.read_text(encoding="utf-8")))
 
 
+EXTRA_FILES = {"docx": "translated.docx", "review": "review.pdf"}
+
+
+def render_extra(kind: str, model: DocModel, source: Path, stage: Path, backgrounds: Path, title: str) -> str:
+    """Word or side-by-side PDF, made from stage/clean.pdf and stage/translated.pdf (V45). -> file name in stage"""
+    name = EXTRA_FILES[kind]
+    if kind == "review":
+        render_review(str(source), str(stage / "translated.pdf"), str(stage / name))
+    else:
+        export_docx(model, str(stage / "clean.pdf"), str(stage / name), title=title, cached=backgrounds, fresh=stage / "bg")
+    return name
+
+
 def render_outputs(job_dir: Path, model: DocModel, outputs: list[str], title: str,
                    progress: Optional[ProgressFn] = None) -> dict:
     out_dir = job_dir / "out"

@@ -50,6 +50,7 @@ class Job:
     log_dir: str = ""
     budget: dict = field(default_factory=dict)
     usage: dict = field(default_factory=dict)
+    building: list = field(default_factory=list)   # files still being brought up to date after an edit (V45)
 
     @property
     def dir(self) -> Path:
@@ -99,12 +100,28 @@ def job_log(job: "Job", text: str) -> None:
     daily_log(job, text)
 
 
+def swap(new: Path, old: Path) -> None:
+    """Replace a file; Windows refuses for a moment while somebody is still downloading the old one."""
+    for left in range(40, -1, -1):
+        try:
+            new.replace(old)
+            return
+        except PermissionError:
+            if not left:
+                raise
+            time.sleep(0.25)
+
+
 class JobStore:
     def __init__(self):
         self.jobs: dict[str, Job] = {}
         self.lock = threading.Lock()
         self.gates: dict[str, BudgetGate] = {}
         self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="job")
+        self.edit_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="edit")   # edits never wait for a translation
+        self.extra_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="extra")  # Word and side-by-side
+        self.version: dict[str, int] = {}                  # counts the edits of a job; older exports are dropped
+        self.commit = threading.Lock()
         self._load()
 
     def _load(self):
@@ -119,6 +136,8 @@ class JobStore:
                     else:
                         job.status, job.error, job.message = "error", "The server restarted while this job was running.", "Interrupted"
                 self.jobs[job.id] = job
+                if job.building:                            # stopped before Word was up to date: finish it now
+                    self.extra_pool.submit(self._build_extras, job, 0)
             except Exception:  # noqa: BLE001
                 log.exception("could not load %s", d)
 
@@ -249,6 +268,52 @@ class JobStore:
         job_log(job, f"ADD {block.id} page {page + 1}: {text}")
         return block.id
 
+    def _build_extras(self, job: Job, version: int) -> None:
+        """Word and side-by-side PDF from the committed model. Dropped as soon as a newer edit is applied."""
+        import tempfile
+        current = lambda: job.id in self.jobs and self.version.get(job.id, 0) == version  # noqa: E731
+        try:
+            with tempfile.TemporaryDirectory(prefix="extras-", dir=job.dir, ignore_cleanup_errors=True) as temp:
+                stage = Path(temp)
+                with self.commit:
+                    if not current():
+                        return
+                    model = pipeline.load_model(job.dir / "model.json")
+                    shutil.copy2(job.dir / "clean.pdf", stage / "clean.pdf")
+                    shutil.copy2(job.dir / "out/translated.pdf", stage / "translated.pdf")
+                (job.dir / "bg").mkdir(exist_ok=True)
+                (stage / "bg").mkdir()
+                for kind in list(job.building):
+                    if not current():
+                        return
+                    try:
+                        name = pipeline.render_extra(kind, model, pipeline._source(job.dir), stage, job.dir / "bg",
+                                                     Path(job.filename).stem)
+                    except Exception:  # noqa: BLE001
+                        log.exception("could not update %s", kind)
+                        name = ""
+                    with self.commit:
+                        if not current():
+                            return
+                        if name:
+                            swap(stage / name, job.dir / "out" / name)
+                            for f in (stage / "bg").iterdir():
+                                f.replace(job.dir / "bg" / f.name)
+                        else:                               # never hand out a file without the latest edits
+                            job.files.pop(kind, None)
+                            job.warnings.append({"type": "export", "message": f"The {'Word' if kind == 'docx' else 'side-by-side'}"
+                                                 " file could not be updated with your last changes. Apply again to retry."})
+                        job.building = [k for k in job.building if k != kind]
+                        self.save(job)
+        except Exception:  # noqa: BLE001
+            if job.id in self.jobs:
+                log.exception("extra exports failed")
+                if current():
+                    for kind in job.building:
+                        job.files.pop(kind, None)
+                    job.building = []
+                    self.save(job)
+
     def rerender(self, job: Job, edits: list[dict]) -> Job:
         model_path = job.dir / "model.json"
         model = pipeline.load_model(model_path)
@@ -300,62 +365,71 @@ class JobStore:
             p.flags = []
             changed += 1
             scan_edit = scan_edit or kind_of.get(p.id) == "scanned"
-        if dutch: job.error = ""
+        job.error = ""
+        from .engine import editor_draft
+        draft_stamp = editor_draft.saved_at(job.dir, model) if dutch else None
+        with self.commit:
+            version = self.version[job.id] = self.version.get(job.id, 0) + 1
         job.status, job.stage, job.progress, job.message = "running", "render", 90.0, "Applying your edits"
         self.save(job)
+
+        recleaned: list[int] = []
 
         def reclean(target: Path) -> None:
             """clean.pdf after an edit: only pages where the text to erase changed are cleaned again (V41)."""
             from .engine.clean import unchanged_pages
             reuse = unchanged_pages(pipeline.load_model(model_path), model)   # model_path still holds the old state
+            recleaned.extend(set(range(len(model.pages))) - set(reuse))
             pipeline.make_clean(str(pipeline._source(job.dir)), model, str(target),
                                 previous=str(job.dir / "clean.pdf"), reuse=reuse)
 
         def work():
             try:
-                if dutch:
-                    # Render to staging files first; a failed export must not overwrite
-                    # the last good PDF, editable model or independently saved draft.
-                    import tempfile
-                    with tempfile.TemporaryDirectory(prefix="render-", dir=job.dir) as temp:
-                        stage=Path(temp)
-                        shutil.copy2(pipeline._source(job.dir), stage / "input.pdf")
-                        if scan_edit:
-                            reclean(stage / "clean.pdf")
-                        else:
-                            shutil.copy2(job.dir / "clean.pdf", stage / "clean.pdf")
-                        files=pipeline.render_outputs(stage, model, job.outputs, Path(job.filename).stem,self._progress(job))
+                # Render to staging files first; a failed export must not overwrite
+                # the last good PDF, editable model or independently saved draft.
+                import tempfile
+                with tempfile.TemporaryDirectory(prefix="render-", dir=job.dir) as temp:
+                    stage = Path(temp)
+                    if scan_edit:
+                        reclean(stage / "clean.pdf")
+                    else:
+                        shutil.copy2(job.dir / "clean.pdf", stage / "clean.pdf")
+                    pipeline.render_outputs(stage, model, ["pdf"], Path(job.filename).stem, self._progress(job))
+                    with self.commit:
                         (job.dir / "out").mkdir(exist_ok=True)
-                        for f in (stage / "out").iterdir():f.replace(job.dir / "out" / f.name)
+                        swap(stage / "out/translated.pdf", job.dir / "out/translated.pdf")
                         (stage / "clean.pdf").replace(job.dir / "clean.pdf")
                         (stage / "model.json").replace(model_path)
-                        job.files=files
-                else:
-                    if scan_edit:  # on scans, edited paragraphs may not have been erased yet
-                        reclean(job.dir / "clean.pdf")
-                    job.files = pipeline.render_outputs(job.dir, model, job.outputs, Path(job.filename).stem,
-                                                        self._progress(job))
+                        for n in recleaned:
+                            (job.dir / "bg" / f"{n}.jpg").unlink(missing_ok=True)
+                        job.files = {**job.files, "pdf": "translated.pdf"}
+                        job.building = [k for k in ("docx", "review") if k in job.outputs]
+                        job.files.update({k: pipeline.EXTRA_FILES[k] for k in job.building})
+                if dutch:
+                    editor_draft.mark_exported(job.dir, model, draft_stamp)
+                for f in (job.dir / "previews").glob("translated-*"):       # before "done", or an old picture is shown
+                    f.unlink(missing_ok=True)
                 job.edited = sum(1 for p in model.paragraphs() if p.edited)
                 flagged = sum(1 for p in model.paragraphs() if p.flags)
                 job.stats["flagged"] = flagged
                 job.stats["overflow"] = sum(1 for p in model.paragraphs() if p.fit.get("overflow"))
-                job.warnings = [w for w in job.warnings if w.get("type") not in ("flagged", "overflow")]
+                job.warnings = [w for w in job.warnings if w.get("type") not in ("flagged", "overflow", "export")]
                 if dutch and job.stats["overflow"]:
                     job.warnings.append({"type":"overflow","count":job.stats["overflow"],"message":f"{job.stats['overflow']} segment(s) exceed their allocated area."})
                 if flagged:
                     job.warnings.append({"type": "flagged", "count": flagged,
                                          "message": f"{flagged} segment(s) need a look (missing placeholder or failed translation)."})
                 job.status, job.stage, job.progress, job.message = "done", "done", 100.0, f"Saved {changed} edit(s)"
-                for f in (job.dir / "previews").glob("translated-*"):
-                    f.unlink(missing_ok=True)
             except Exception as e:  # noqa: BLE001
                 log.exception("rerender failed")
-                if dutch and (job.dir / "out/translated.pdf").exists():
+                if (job.dir / "out/translated.pdf").exists():
                     job.status, job.stage, job.error, job.message = "done", "done", str(e), "Export failed; saved draft and previous PDF retained"
                 else:
                     job.status, job.stage, job.error, job.message = "error", "error", _friendly(e), "Could not apply edits"
             self.save(job)
-        self.pool.submit(work)
+            if job.building:                                # also after a failure: finish what this edit interrupted
+                self.extra_pool.submit(self._build_extras, job, version)
+        self.edit_pool.submit(work)
         return job
 
 

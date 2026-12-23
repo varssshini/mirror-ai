@@ -152,8 +152,15 @@ def _glue_punctuation(words, family, bold, italic):
     return out
 
 
+@lru_cache(maxsize=200000)
+def _unit_width(font: str, text: str) -> float:
+    """Width at size 1. text_length() is exactly this times the size, and the same words are measured again for every
+    width and size tried: remembering them made "Apply changes" several times faster (V45)."""
+    return _font(font).text_length(text, fontsize=1)
+
+
 def _w(word: list[Piece], fs: float) -> float:
-    return sum(_font(p.font).text_length(p.text, fontsize=fs * (SCRIPT_SCALE if p.script else 1.0)) for p in word)
+    return sum(_unit_width(p.font, p.text) * (fs * (SCRIPT_SCALE if p.script else 1.0)) for p in word)
 
 
 def _wrap(words, fs, first_width, width, space):

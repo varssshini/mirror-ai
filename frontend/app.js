@@ -335,9 +335,60 @@ function paintJobHeader(view) {
   const dl = $("#downloads");
   const items = [["pdf", "PDF"], ["docx", "Word"], ["review", "Side-by-side PDF"]].filter(([k]) => j.outputs.includes(k));
   dl.innerHTML = items.map(([k, label]) => {
-    const ready = j.status === "done" && j.files?.[k];
-    return `<a class="btn-ghost" ${ready ? `href="/api/jobs/${j.id}/download/${k}"` : 'aria-disabled="true"'}>⤓ ${label}</a>`;
+    const ready = j.status !== "error" && j.files?.[k];
+    const wanted = view.wanted?.has(k), late = j.building?.includes(k) || (j.status === "running" && j.files?.[k]);
+    const note = wanted ? ": starts when ready…" : late ? " (updating…)" : "";
+    return `<a class="btn-ghost" ${ready ? `href="/api/jobs/${j.id}/download/${k}"` : 'aria-disabled="true"'}>⤓ ${label}${note}</a>`;
   }).join("") + `<a class="btn-ghost" href="/api/jobs/${j.id}/download/original">Original</a>`;
+}
+
+// ---- downloads during "Apply changes": the click is kept and the download starts with the new file (V45)
+const stale = (j, kind) => j.status === "running" || !!j.building?.includes(kind);
+
+async function fileReady(view, kind) {
+  view.wanted ??= new Set();
+  view.wanted.add(kind);
+  paintJobHeader(view);
+  try {
+    while (state.activeView === view) {
+      const j = await api(`/api/jobs/${view.job.id}`);
+      view.job = { ...view.job, status: j.status, building: j.building, files: j.files };
+      if (!view.sent && !stale(j, kind)) {              // sent: the plain editor is applying, perhaps with more queued
+        if (!j.files?.[kind]) throw new Error("This file could not be updated. Apply the changes again.");
+        return true;
+      }
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    return false;
+  } finally {
+    view.wanted.delete(kind);
+    if (state.activeView === view) paintJobHeader(view);
+  }
+}
+
+/** Keeps the labels right while Word and the side-by-side PDF are finished in the background. */
+function watchBuilding(view) {
+  clearTimeout(view.buildTimer);
+  if (state.activeView !== view) return;
+  paintJobHeader(view);
+  if (!view.job.building?.length) return;
+  view.buildTimer = setTimeout(async () => {
+    try {
+      const j = await api(`/api/jobs/${view.job.id}`);
+      if (j.status !== "running") { view.job = j; paintNotices(view); }
+    } catch { /* tried again */ }
+    watchBuilding(view);
+  }, 900);
+}
+
+async function plainDownload(view, e) {
+  const link = e.target.closest('a[href*="/download/"]');
+  const kind = link?.getAttribute("href").split("/").pop();
+  if (!link || kind === "original" || view.richEditor) return;       // the rich editor has its own handler
+  e.preventDefault();
+  if (view.wanted?.has(kind)) return;
+  const href = link.href;
+  try { if (await fileReady(view, kind)) location.href = href; } catch (err) { toast(err.message, true); }
 }
 
 function paintRun(view) {
@@ -357,30 +408,40 @@ function paintRun(view) {
   $("#run-msg").textContent = j.status === "error" ? `${j.error || "Something went wrong."}` : j.message;
 }
 
-async function loadResult(view) {
+function paintNotices(view) {
   const j = view.job;
-  // notices + stats
   const s = j.stats || {};
   const notices = $("#notices");
   const parts = [];
-  for (const w of j.warnings || []) parts.push(`<div class="notice">${esc(w.message)}${w.type === "flagged" ? " Turn on <b>Needs a look only</b> to find them." : ""}</div>`);
+  const open = $("details", notices)?.open ?? true;
+  const list = (j.warnings || []).map((w) => `<div class="notice">${esc(w.message)}${w.type === "flagged" && !view.richEditor ? " Turn on <b>Needs a look only</b> to find them." : ""}</div>`);
+  if (list.length) parts.push(`<details class="warnings" ${open ? "open" : ""}><summary>Warnings (${list.length})</summary><div class="warning-list">${list.join("")}</div></details>`);
   parts.push(`<p class="stats"><span><b>${s.pages ?? "–"}</b> pages${s.scanned_pages ? ` (${s.scanned_pages} scanned)` : ""}</span><span><b>${s.segments ?? "–"}</b> text segments</span><span><b>${(s.characters ?? 0).toLocaleString()}</b> characters</span><span><b>${s.shrunk ?? 0}</b> set slightly smaller to fit</span><span>done in <b>${s.seconds ?? "–"} s</b></span>${j.edited ? `<span><b>${j.edited}</b> edited by you</span>` : ""}</p>`);
   if (j.log_dir) parts.push(`<p class="stats">AI request and response log: <code>${esc(j.log_dir)}</code></p>`);
+  const live = $("#rich-warnings", notices);          // the editor's own live warning stays in this area
   notices.innerHTML = parts.join("");
+  if (live) notices.prepend(live);
+}
+
+async function loadResult(view, keepEdits = false) {
+  const j = view.job, s = j.stats || {};
+  const notices = $("#notices");
+  paintNotices(view);
   try {
     view.segments = await api(`/api/jobs/${j.id}/segments`);
   } catch { view.segments = []; }
   if (view.segments.some(s=>s.dutch)) {
     try{view.draft=await api(`/api/jobs/${j.id}/draft`);}catch(e){notices.insertAdjacentHTML('beforeend',`<div class="notice">Saved progress could not be loaded. Reload before editing: ${esc(e.message)}</div>`);return;}
     if(state.activeView!==view)return;
-    attachDutch(view, {$,$$,esc,api,toast,showPage,richText});
+    attachDutch(view, {$,$$,esc,api,toast,showPage,richText,fileReady,watchBuilding,paintNotices});
   }
   view.pages = s.pages || j.pages || 1;
   view.version = j.updated;
-  view.edits.clear();
+  if (!keepEdits) view.edits.clear();
   if(view.richEditor) view.richEditor.counts(); else updateEditCount(view);
   $("#proof").hidden = false;
   showPage(view, Math.min(view.page, view.pages - 1));
+  watchBuilding(view);
 }
 
 // ---- undo / redo of edited fields
@@ -488,6 +549,7 @@ function setupViewer(view) {
   $("#show-boxes").addEventListener("change", (e) => $("#light").classList.toggle("show-boxes", e.target.checked));
   $("#flagged-only").addEventListener("change", () => paintSegments(view));
   $("#save-edits").addEventListener("click", () => saveEdits(view));
+  $("#downloads").addEventListener("click", (e) => plainDownload(view, e));
 }
 
 function applyMode(view) {
@@ -546,6 +608,8 @@ function paintSegments(view) {
   const list = $("#seg-list");
   if (!list) return;
   const flaggedOnly = $("#flagged-only").checked;
+  const typing = list.contains(document.activeElement) && document.activeElement.matches("textarea") ? document.activeElement : null;
+  const caret = typing && [typing.closest("li").dataset.id, typing.selectionStart, typing.selectionEnd, list.scrollTop];
   let segs = view.segments.filter((s) => (flaggedOnly ? s.flags?.length : s.page === view.page));
   if (!segs.length) {
     list.innerHTML = `<li class="seg-empty">${flaggedOnly ? "Nothing needs a look. Every segment came back complete." : "No text on this page."}</li>`;
@@ -582,37 +646,47 @@ function paintSegments(view) {
     });
     return li;
   }));
+  const again = caret && $(`[data-id="${CSS.escape(caret[0])}"] textarea`, list);
+  if (again) { again.focus({ preventScroll: true }); again.setSelectionRange(caret[1], caret[2]); list.scrollTop = caret[3]; }
 }
 
 function updateEditCount(view) {
   const n = view.edits.size;
   $("#edit-count").textContent = n ? `${n} unsaved change${n > 1 ? "s" : ""}` : "No changes";
-  $("#save-edits").disabled = !n;
+  const more = view.sent && [...view.edits].some(([id, t]) => view.sent.get(id) !== t);
+  $("#save-edits").disabled = view.sent ? !more || view.applyNext : !n;
+  $("#save-edits").textContent = !view.sent ? "Apply changes" : view.applyNext ? "Applying, more to follow…" : more ? "Apply these next" : "Applying…";
 }
 
 async function saveEdits(view) {
-  const edits = [...view.edits].map(([id, target]) => ({ id, target }));
-  const btn = $("#save-edits");
-  btn.disabled = true;
-  btn.textContent = "Applying…";
+  if (view.sent) { view.applyNext = true; updateEditCount(view); return; }      // one at a time; the page stays usable
+  const sent = view.sent = new Map(view.edits);
+  updateEditCount(view);
+  let ok = false;
   try {
-    await api(`/api/jobs/${view.job.id}/segments`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ edits }) });
-    toast(`Applying ${edits.length} change${edits.length > 1 ? "s" : ""} to the PDF and Word files…`);
-    const wait = async () => {
-      const job = await api(`/api/jobs/${view.job.id}`);
+    const edits = [...sent].map(([id, target]) => ({ id, target }));
+    let job = await api(`/api/jobs/${view.job.id}/segments`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ edits }) });
+    toast("Applying your changes. You can keep working.");
+    for (;;) {
+      if (state.activeView !== view) return;                                     // left the page: the server finishes it
       view.job = job;
       paintJobHeader(view);
-      if (job.status === "running") return setTimeout(wait, 700);
-      btn.textContent = "Apply changes";
-      if (job.status === "error") { toast(job.error || "Could not apply the changes.", true); return; }
-      toast("Changes applied");
-      await loadResult(view);
-    };
-    wait();
+      if (job.status !== "running") break;
+      await new Promise((r) => setTimeout(r, 400));
+      job = await api(`/api/jobs/${view.job.id}`);
+    }
+    if (job.status === "error" || job.error) throw new Error(job.error || "Could not apply the changes.");
+    for (const [id, text] of sent) if (view.edits.get(id) === text) view.edits.delete(id);     // later typing is kept
+    ok = true;
+    await loadResult(view, true);
+    toast("PDF updated");
   } catch (e) {
     toast(e.message, true);
-    btn.textContent = "Apply changes";
-    updateEditCount(view);
+  } finally {
+    const next = view.applyNext && ok;
+    view.sent = null;
+    view.applyNext = false;
+    if (state.activeView === view) { updateEditCount(view); if (next && view.edits.size) saveEdits(view); }
   }
 }
 

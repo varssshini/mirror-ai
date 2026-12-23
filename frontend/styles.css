@@ -422,3 +422,10 @@ legend { padding: 0; margin-bottom: 8px; }
 .local-models table { width: 100%; border-collapse: collapse; }
 .local-models th, .local-models td { text-align: left; padding: 4px 8px 4px 0; border-top: 1px solid var(--rule); vertical-align: top; }
 .local-models code { overflow-wrap: anywhere; user-select: all; }
+
+/* warnings sit below the preview (V45) */
+#notices { margin-top: var(--s3); }
+.warnings summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+.warning-list { display: grid; gap: var(--s2); max-height: 320px; overflow: auto; }
+#rich-warnings:empty { display: none; }
+#rich-warnings { font-size: 14px; }

@@ -426,7 +426,19 @@ def _end_section(body, width: float, height: float) -> None:
         f'<w:cols w:space="720"/><w:docGrid w:linePitch="360"/></w:sectPr>'))
 
 
-def export_docx(model: DocModel, clean_path: str, out_path: str, title: str = "") -> None:
+def _background(page, cached: Path | None, fresh: Path | None) -> bytes:
+    """The cleaned page as a picture. Making it is the slowest part of the Word file, so an unchanged one is reused."""
+    if cached and cached.exists():
+        return cached.read_bytes()
+    img = page.get_pixmap(dpi=150, alpha=False).tobytes("jpeg", jpg_quality=85)
+    if fresh:
+        fresh.write_bytes(img)
+    return img
+
+
+def export_docx(model: DocModel, clean_path: str, out_path: str, title: str = "",
+                cached: Path | None = None, fresh: Path | None = None) -> None:
+    """cached: folder with page pictures that still match clean_path; fresh: folder where new ones are written."""
     from ..languages.features import advanced
     advanced_pair = advanced(model.source_lang, model.target_lang)
     from .tr_layout import planner_for
@@ -455,8 +467,8 @@ def export_docx(model: DocModel, clean_path: str, out_path: str, title: str = ""
 
     for idx, pm in enumerate(model.pages):
         # the page's anchor paragraph first (background picture, page break), then the text as flowing content
-        pix = clean[pm.number].get_pixmap(dpi=150, alpha=False)
-        img = pix.tobytes("jpeg", jpg_quality=85)
+        name = f"{pm.number}.jpg"
+        img = _background(clean[pm.number], cached and cached / name, fresh and fresh / name)
         para = doc.add_paragraph()
         pf = para.paragraph_format
         pf.space_before = pf.space_after = Pt(0)

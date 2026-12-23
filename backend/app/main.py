@@ -197,6 +197,8 @@ def download(job_id: str, kind: str, inline: bool = False):
     path = job.dir / rel
     if not path.exists():
         raise HTTPException(404, "This file hasn't been generated for this translation.")
+    if kind != "original" and (job.status == "running" or kind in job.building):
+        raise HTTPException(409, "Your changes are being put into this file. Try again in a few seconds.")
     if kind != "original" and (job.dir / "model.json").exists():
         from .languages.features import advanced as direction
         model = pipeline.load_model(job.dir / "model.json")
