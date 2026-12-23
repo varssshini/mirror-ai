@@ -83,10 +83,10 @@ class Numbers(unittest.TestCase):
 
     def test_russian_to_english(self):
         self.check("ru", (
-            ("составляет 1 234 567,89 руб. в месяц.", "составляет RUB 1,234,567.89 в месяц."),
+            ("составляет 1 234 567,89 руб. в месяц.", "составляет 1,234,567.89 RUB в месяц."),
             ("с 01.02.2025 до 18:00", "с February 1, 2025 до 6:00 PM"),
             ("площадь 695,14 кв. м, ставка 18%", "площадь 695.14 sq. m, ставка 18%"),
-            ("150 000 (Сто пятьдесят тысяч) рублей 50 копеек", "RUB 150,000.50 (Сто пятьдесят тысяч рублей 50 копеек)"),
+            ("150 000 (Сто пятьдесят тысяч) рублей 50 копеек", "150,000.50 RUB"),
             ("ИНН 7701640763, БИК 044525476", "ИНН 7701640763, БИК 044525476")))
 
     def test_english_to_russian(self):
@@ -97,7 +97,35 @@ class Numbers(unittest.TestCase):
 
     def test_words_and_figures_that_differ_are_reported(self):
         out, flags = both_ways("1 000 (Две тысячи) рублей 00 копеек", "ru")
-        self.assertIn("RUB 1,000.00", out); self.assertIn("Две тысячи", out); self.assertIn(ru.NOTE_EN, out); self.assertEqual(len(flags), 1)
+        self.assertIn("1,000 RUB", out); self.assertIn("Две тысячи", out); self.assertIn(ru.NOTE_EN, out); self.assertEqual(len(flags), 1)
+
+    def test_amounts_are_written_figure_then_code(self):
+        self.check("ru", (
+            ("в размере 25 700-00 (Двадцать пять тысяч семьсот) рублей 00 копеек, кроме того", "в размере 25,700 RUB, кроме того"),
+            ("29 520 000-00 (Двадцать девять миллионов пятьсот двадцать тысяч) рублей 00 копеек в т.ч.", "29,520,000 RUB в т.ч."),
+            ("674 450-20 (Шестьсот семьдесят четыре тысячи четыреста пятьдесят) рублей 20 копеек", "674,450.20 RUB"),
+            ("10 966,67 (Десять тысяч девятьсот шестьдесят шесть) рублей 67 копеек", "10,966.67 RUB"),
+            ("50 000 (Пятьдесят тысяч) рублей.", "50,000 RUB."), ("500-00 руб.,", "500 RUB,"),
+            ("50 000 (Пятьдесят тысяч рублей 50 копеек) рублей", "50,000.50 RUB"),
+            ("1,5 млн рублей", "1.5 million RUB"), ("5 000,00 (Пять тысяч) долларов США", "USD 5,000.00 (Пять тысяч долларов США)")))
+        self.assertNotIn("25.30", both_ways("25-30 рублей", "ru")[0])          # a range, not kopecks
+
+    def test_a_first_1_read_as_a_stroke_is_put_back_and_reported(self):
+        words = "(Один миллион пятьсот восемьдесят тысяч пятьсот пятьдесят) рублей 00 копеек"
+        out, flags = both_ways("составляет | 580 550-00 " + words, "ru")
+        self.assertEqual(out, "составляет 1,580,550 RUB"); self.assertEqual(len(flags), 1)
+        out, flags = both_ways("составляет 580 550-00 " + words, "ru")          # no stroke: nothing is guessed
+        self.assertIn("580,550 RUB (Один миллион", out); self.assertIn(ru.NOTE_EN, out); self.assertEqual(len(flags), 1)
+
+    def test_kopecks_are_never_lost(self):
+        out, flags = both_ways("100 (Сто рублей пятьдесят копеек) рублей", "ru")
+        self.assertIn("пятьдесят копеек", out)
+        out, flags = both_ways("100,20 (Сто) рублей 50 копеек", "ru")
+        self.assertIn(ru.NOTE_EN, out); self.assertEqual(len(flags), 1)
+
+    def test_a_unit_the_ai_adds_is_removed(self):
+        for text in ("25,700 RUB rubles", "RUB 25,700 RUB", "25,700 RUB RUB"):
+            self.assertEqual(ru.tidy(text, "en"), "25,700 RUB")
 
     def test_number_words(self):
         for n in (0, 1, 2, 11, 21, 40, 90, 115, 1000, 2002, 21345, 1000000, 5400321):

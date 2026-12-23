@@ -11,6 +11,7 @@ import os
 import re
 from collections import Counter
 from datetime import date
+from decimal import Decimal
 
 from ..engine.english_figures import words_value
 
@@ -230,7 +231,12 @@ mandatory rules wherever they differ:
   a date or a time that is ALREADY written the way those rules require, in the target language. Copy it exactly once, put
   it where the grammar needs it, and add no currency, % sign, unit, month or year word of your own to it.
 '''
-PRECEDENCE_TO_ENGLISH = '''- "г." or "года" after a date placeholder is not translated ("⟦1⟧ г." = "⟦1⟧"). "г." before a place name is part of the
+PRECEDENCE_TO_ENGLISH = '''- Rouble amounts (the client's newer instruction, 2026-12-23; it replaces rule 10 and any rule that puts the code first): figure,
+  then the currency code, without ".00" and without repeating the amount in words:
+  "25 700-00 (двадцать пять тысяч семьсот) рублей 00 копеек" = "25,700 RUB"; with kopecks "674,450.20 RUB".
+  A placeholder for an amount is already complete: add no "RUB", "rubles" or "kopecks" to it. Words in brackets that are
+  still in the text you receive stay, translated.
+- "г." or "года" after a date placeholder is not translated ("⟦1⟧ г." = "⟦1⟧"). "г." before a place name is part of the
   place name in English ("г. Москва" = "Moscow").
 - "⟦1⟧ (сто тысяч рублей ⟦2⟧ копеек)" = "⟦1⟧ (one hundred thousand rubles and ⟦2⟧ kopecks)".
 - An ordinal ending directly after a placeholder is corrected afterwards: "на ⟦1⟧ этаже" = "on the ⟦1⟧th floor".
@@ -295,6 +301,7 @@ _REF_RU = r"(?P<ref>(?<!\w)(?:п{1,2}|пункт\w*|подпункт\w*|ст|с�
 _REF_EN = r"(?P<ref>(?<!\w)(?:clauses?|sections?|articles?|paragraphs?|parts?|appendix|exhibit|schedule|annex|No|Nos)\.?\s*)(?P<refno>\d+(?:[.,/-]\d+)*)"
 
 _N_RU = rf"\d{{1,3}}(?:{_SP}\d{{3}})+(?:[,.]\d{{1,2}})?(?!\d)|\d{{1,3}}(?:\.\d{{3}})+(?:,\d{{1,2}})?(?!\d)|\d+(?:[,.]\d+)?"
+_N_DASH = rf"(?:\d{{1,3}}(?:[ \u00a0\u202f.]\d{{3}})+|\d{{4,}})\s?[-–—]\s?\d{{2}}(?!\d)|\d{{1,3}}\s?[-–—]\s?00(?!\d)"
 _N_EN = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)|\d+(?:\.\d+)?"
 _CUR_RU = (r"руб(?:л[а-я]+|\.(?!\s*$|\s+(?-i:[А-ЯЁ]))|(?![а-я]))|₽|RUB|RUR|доллар\w*(?:\s+США)?|долл\.?(?:\s+США)?|USD|US\$|\$|евро|EUR|€|"
            r"юан\w+|CNY|фунт\w*\s+стерлингов|GBP|£")
@@ -312,7 +319,8 @@ _RX = {
         r"(?<![\d:.,])(?P<th>[01]?\d|2[0-3]):(?P<tm>[0-5]\d)(?![\d:])(?:\s*(?:час(?:ов|а)?|ч\.?)(?!\w))?",
         r"(?<![\d:.,])(?P<uh>[01]?\d|2[0-3])\.(?P<um>[0-5]\d)(?:\s*(?:час(?:ов|а)?|ч\.?)(?!\w)|(?=\s+до\s+\d{1,2}\.\d{2}\s*ч))",
         r"(?P<tq>(?<!\w)[вк]\s+)(?P<vh>1\d|2[0-3])\.(?P<vm>[0-5]\d)(?![\d.]|\s*(?:%|руб|кв|м\b))",
-        rf"(?<![\w.,/-])(?P<an>{_N_RU})(?:\s*\((?P<aw>[^()\d]{{3,160}}?(?:\d{{2}}\s*коп[а-я.]*\s*)?)\))?(?:\s*(?P<ax>{_MULT_RU}))?\s*(?P<ac>{_CUR_RU})(?![а-яё])"
+        # "25 700-00 (...) рублей 00 копеек": kopecks after a dash; "| 580 550": a leading 1 the scan read as a stroke
+        rf"(?:(?<!\w)(?P<al>[|Il!])\s?)?(?<![\w.,/-])(?P<an>{_N_DASH}|{_N_RU})(?:\s*\((?P<aw>[^()\d]{{3,160}}?(?:\d{{2}}\s*коп[а-я.]*\s*)?)\))?(?:\s*(?P<ax>{_MULT_RU}))?\s*(?P<ac>{_CUR_RU})(?![а-яё])"
         rf"(?:\s*,?\s*(?P<ak>\d{{2}})\s*(?:\([^()\d]{{3,40}}\)\s*)?(?:{_CENT}))?",
         rf"(?<![\w.,/-])(?P<pc>{_N_RU})\s*%",
         rf"(?<![\w.,/-])(?P<ar>{_N_RU})\s*(?P<au>кв\.?\s?м(?![а-яё])|м<sup>2</sup>|м[2²³](?!\w))",
@@ -502,26 +510,40 @@ def protect(text: str, src: str, glossary=None):
         if g["vh"]:
             return g["tq"] + clock(g["vh"], g["vm"])
         if g["an"]:
-            whole, dec = _split(g["an"], "ru")
+            lead = v[:m.start("an") - m.start()]          # a stroke before the figure, "" as a rule
+            whole, dec = _split(re.sub(r"\s?[-–—]\s?(?=\d{2}$)", ",", g["an"]), "ru")
             code, words = _code(g["ac"]), g["aw"]
             spoken = re.split(r"руб|доллар|евро|юан|фунт", words, flags=re.I)[0] if words else ""
             said = words_to_int(spoken)
             if words and said is None:                   # brackets with something else: only the figure is ours
-                return token(_fmt(g["an"], "ru")) + _RX["ru"].sub(from_russian, v[len(g["an"]):])
-            cents = g["ak"] or dec
-            mult = g["ax"]
-            scale = "" if not mult else " thousand" if mult.lower().startswith("тыс") else " million" if re.match("млн|милли(?!ард)", mult, re.I) else " billion"
-            out = token(f"{code} {_group(whole, ',')}{'.' + cents if cents else ''}{scale}")
-            if words:
+                return lead + token(_group(whole, ",") + ("." + dec if dec else "")) + _RX["ru"].sub(from_russian, v[m.end("an") - m.start():])
+            mult = (g["ax"] or "").lower()
+            scale, factor = ("", 1) if not mult else (" thousand", 10**3) if mult.startswith("тыс") else \
+                (" million", 10**6) if re.match("млн|милли(?!ард)", mult) else (" billion", 10**9)
+            if lead and words and not mult and len(whole) % 3 == 0 and said == int("1" + whole):
+                flags.append(f"The scan shows {lead.strip()} {g['an']}: read as 1 {g['an']}, as the amount in words says")
+                whole, lead = "1" + whole, ""
+            # kopecks may be written after the figure, after the currency and inside the brackets
+            rest = words[len(spoken):] if words else ""
+            inside = re.search(r"(\d{2})\s*(?:коп|цент)", rest, re.I)
+            odd = not inside and re.search(r"коп|цент", rest, re.I)         # kopecks in words: keep the words
+            seen = {c.ljust(2, "0") for c in ("" if mult else dec, g["ak"], inside and inside[1]) if c}
+            cents = dec if mult else next((c.ljust(2, "0") for c in (g["ak"], dec, inside and inside[1]) if c), "")
+            if not mult and cents == "00" and code == "RUB":
+                cents = ""
+            figure = f"{_group(whole, ',')}{'.' + cents if cents else ''}{scale}"
+            out = lead + token(f"{figure} RUB" if code == "RUB" else f"{code} {figure}")
+            value = Decimal(f"{whole}.{dec or 0}") * factor if mult else int(whole)
+            wrong = len(seen) > 1 or bool(words) and said not in (value, int(whole))
+            if words and (wrong or odd or code != "RUB"):                 # the words are left out only when they say the same as the figure
                 inner = words.strip()
-                if spoken == words:                      # "100 000 (сто тысяч) рублей 00 копеек": the words get the unit
+                if spoken == words:
                     unit = {"RUB": "рублей", "USD": "долларов США", "EUR": "евро", "CNY": "юаней", "GBP": "фунтов стерлингов"}[code]
                     inner += f" {unit}" + (f" {g['ak']} {'копеек' if code == 'RUB' else 'центов'}" if g["ak"] else "")
                 out += " (" + re.sub(r"\d+", lambda k: token(k.group()), inner) + ")"
-                factor = {" thousand": 10**3, " million": 10**6, " billion": 10**9}.get(scale, 1)
-                if said not in (int(whole), int(whole) * factor):
-                    flags.append(_FLAG.format(g["an"], words.strip()))
-                    out += " " + token(NOTE_EN)
+            if wrong:
+                flags.append(_FLAG.format(g["an"], (words or v).strip()))
+                out += " " + token(NOTE_EN)
             return out
         if g["pc"]:
             return token(_fmt(g["pc"], "ru") + "%")
@@ -638,6 +660,8 @@ def tidy(text: str, tgt: str) -> str:
     if tgt == "en":
         months = "|".join(EN_MONTHS)
         text = re.sub(r"\b(RUB|USD|EUR|CNY|GBP)\s+(?=\1\b)", "", text)
+        text = re.sub(r"\bRUB (?=\d[\d,.]*(?: (?:thousand|million|billion))? RUB\b)", "", text)
+        text = re.sub(r"(?<=\d RUB) (?:Russian )?ro?ubles?\b", "", text)
         text = re.sub(rf"\b((?:{months}) \d{{1,2}}, \d{{4}})(?:\s+(?:г\.|года|year\b))", r"\1", text)
         return text.replace("«", "“").replace("»", "”")
     text = re.sub(r"г\.\s*(?:г\.|года|год)", "г.", text)
