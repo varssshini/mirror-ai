@@ -342,6 +342,13 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     if flagged:
         warnings.append({"type": "flagged", "count": flagged,
                          "message": f"{flagged} segment(s) need a look (missing placeholder or failed translation)."})
+    ruled = [(pm.number + 1, p) for pm in model.pages for p in pm.paragraphs
+             if any(f.startswith(("Rule check:", "Unclear source,")) for f in p.flags)]
+    if ruled:
+        warnings.append({"type": "rule_check", "count": len(ruled), "pages": sorted({n for n, _ in ruled}),
+                         "message": f"Mandatory translation rules: {len(ruled)} segment(s) must be checked by a person "
+                                    f"(page {', '.join(map(str, sorted({n for n, _ in ruled})))}). The reason is shown "
+                                    "on each flagged segment."})
     if overflow:
         warnings.append({"type": "overflow", "count": overflow,
                          "message": f"{overflow} segment(s) exceed their allocated area. Review the layout before downloading." if dutch else f"{overflow} segment(s) were too long for their box even at 60 % size."})

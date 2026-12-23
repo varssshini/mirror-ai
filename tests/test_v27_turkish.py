@@ -18,6 +18,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'backend'))
 from app.engine import translate as T
 from app.engine.pipeline import run
 from app.languages import tr
+from app.languages.common_rules import MANDATORY_RULES
 from app.languages.features import advanced
 
 LOCKED_PROMPTS = {
@@ -52,7 +53,9 @@ class Lock(unittest.TestCase):
     def test_prompts_of_every_locked_pair_are_unchanged(self):
         for pair, want in LOCKED_PROMPTS.items():
             src, tgt = pair.split(">")
-            got = hashlib.sha256(system_prompt(src, tgt).encode()).hexdigest()[:16]
+            prompt = system_prompt(src, tgt)
+            self.assertTrue(prompt.endswith(MANDATORY_RULES), pair)      # V37: the general rulebook, every language
+            got = hashlib.sha256(prompt.removesuffix(MANDATORY_RULES).encode()).hexdigest()[:16]
             self.assertEqual(got, want, f"the translation prompt of {pair} changed")
 
     def test_no_turkish_text_leaks_into_other_languages(self):

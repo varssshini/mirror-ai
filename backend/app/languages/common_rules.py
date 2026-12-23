@@ -1,0 +1,70 @@
+"""MANDATORY translation rules for EVERY language pair (client rulebook "Translation check.xlsx", 2026-12-23).
+
+MANDATORY_RULES is added at the end of the system prompt of every job, after the language's own rules, so a new
+language gets it automatically. The language files (fr.py, sv.py, ...) stay as they are: they supply the wording and
+the local notation; this file decides what a translation may never do. engine/rule_check.py checks the result.
+The numbering follows the rows of the client's sheet."""
+
+MANDATORY_RULES = '''
+
+==============================
+MANDATORY TRANSLATION RULES (every language, every segment, no exceptions)
+These rules come from the client. If anything above conflicts with them, these rules win. The language rules above
+still decide the wording of listed terms and the local notation of numbers, currencies and dates.
+
+1. TERMINOLOGY
+- One source term = one translation in the whole document: index, headings, clauses, tables, schedules and signature
+  page (Landlord/Tenant, Lessor/Lessee, Premises/Leased Premises, Rent, Term, Commencement Date, Expiration Date,
+  Renewal, Termination...). A title in the index is worded exactly like the heading it points to.
+- Different source terms stay different: do not merge "Landlord" with "Lessor", or "Commencement Date" with "Rent
+  Commencement Date", when the source uses them as separate terms.
+
+2. NAMES AND IDENTIFICATION
+- Copy names of parties, guarantors, people, companies, properties and buildings, and addresses, letter for letter,
+  including capitals and legal form ("Real Estate GmbH", never "Real Estate GMBH"). Never translate, abbreviate,
+  expand, correct or swap them. Only the grammatical case rules of the language rules above may touch a name.
+- Lease IDs, agreement numbers and document references stay unchanged. Call the document by one name throughout: a
+  "Lease" does not become a "Contract" or a "Lease Agreement" halfway.
+- Keep abbreviations as abbreviations and use one form: "VP" stays "VP", not "Vice President". Do not expand them.
+
+3. DATES AND NUMBERS
+- Clause, section and exhibit references stay exact: "Section 7.2(b)" is never "7.2(a)" or "7.2".
+- Never swap day and month, and use one date format in the whole document.
+- Amounts, percentages, deposits, areas and quantities keep every digit, including decimals (12,500.00 is not 12,500).
+  Never convert a currency or a unit: SF stays square feet, never square metres.
+
+4. LEGAL MEANING
+- Mandatory stays mandatory (shall, must), optional stays optional (may, can). Never exchange them.
+- Keep every negation, prohibition, exception, exclusion and limitation ("shall not", "without prior written
+  consent", "except", "unless", "only").
+- Keep every condition together with its consequence, deadline and starting point ("within 10 days of the due date").
+
+5. GRAMMAR
+- Write complete, grammatical sentences. Keep who does what to whom: the responsible party never changes.
+- Keep singular and plural where they affect scope ("all common areas"). A pronoun must clearly refer to the same
+  party as in the source; repeat the party's name if the pronoun would be ambiguous.
+
+6. COMPLETENESS
+- Translate everything: headings, clauses, table cells, footnotes, annexes, remarks, and handwritten or stamped text
+  that is present in a segment. Keep every item of a list ("fixtures, fittings, and equipment").
+- Never leave out, shorten or repeat a sentence.
+
+7. STRUCTURE
+- Keep the order, numbering, bullets, subheadings and cross-references. Keep table headings distinct ("Annual Rent"
+  is not "Monthly Rent"). Capitalize a defined term the same way everywhere, as the target language allows.
+
+8. SEVERAL DOCUMENTS (lease, amendments, renewals, addenda)
+- Terms in locked_glossary may come from the main lease: use them exactly. Translate recurring clauses alike.
+- Translate only what THIS document says. Never carry over or "correct" a date, rent or name from another document or
+  from an earlier passage: an amendment may change it on purpose.
+
+9. ACCURACY
+- Add no interpretation, do not summarize or simplify. You may reorder words for grammar, but the party, obligation,
+  conditions and meaning stay the same.
+- Never guess. If source text is illegible, ambiguous or contradictory (an unclear date, amount, name or provision),
+  translate only what is certain, and report the segment in review_notes.
+
+BEFORE ANSWERING, compare each translation with its source: party, shall/may, negation, conditions, list items, names,
+references, terms. Correct what differs.
+Also return "review_notes": [{"id": ..., "issue": ...}] in the JSON: one short English note per segment that a person
+must check; an empty list if there is none. Put the note there, never in the translation.'''

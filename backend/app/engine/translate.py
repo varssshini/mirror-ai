@@ -21,9 +21,11 @@ from typing import Callable, Optional
 
 from .. import languages
 from . import glossary as terms_list
+from . import rule_check
 from .budget import Stopped
 from .protect import check
 from .usage import UsageLog
+from ..languages.common_rules import MANDATORY_RULES
 
 log = logging.getLogger("translate")
 
@@ -53,9 +55,15 @@ SCHEMA = {
                 "required": ["id", "text"],
                 "additionalProperties": False,
             },
-        }
+        },
+        "review_notes": {                                 # unclear source text is reported, never guessed
+            "type": "array",
+            "items": {"type": "object",
+                      "properties": {"id": {"type": "string"}, "issue": {"type": "string"}},
+                      "required": ["id", "issue"], "additionalProperties": False},
+        },
     },
-    "required": ["translations", "newly_established_terms"],
+    "required": ["translations", "newly_established_terms", "review_notes"],
     "additionalProperties": False,
 }
 
@@ -251,6 +259,15 @@ def _strip_fence(text: str) -> str:
 def _parse_items(raw: str) -> list[dict]:
     data = json.loads(_strip_fence(raw) or "{}")
     return data["translations"] if isinstance(data, dict) else data
+
+
+def _parse_notes(raw: str) -> dict[str, str]:
+    """review_notes of a response as {segment id: issue}. Optional: an answer without them is fine."""
+    try:
+        rows = json.loads(_strip_fence(raw)).get("review_notes") or []
+        return {str(r["id"]): " ".join(str(r["issue"]).split())[:300] for r in rows if r.get("id") and r.get("issue")}
+    except Exception:  # noqa: BLE001 - never fail a translation over this
+        return {}
 
 
 def _remember(raw: str, glossary: dict, established: dict, lock, folder: str) -> None:
@@ -454,6 +471,7 @@ def translate_segments(segments: list[dict], s: Settings,
     if s.source_lang == "en" and s.target_lang == "tr":  # tr -> en arrives through the source-language profile above
         from ..languages import tr as turkish_rules
         system += "\n" + turkish_rules.TO_TURKISH
+    system += MANDATORY_RULES                            # the client's rulebook: every language, always last
     validator = nl.validate if dutch and s.provider != "none" else check
     order = {seg["id"]: i for i, seg in enumerate(segments)}
     by_id = {seg["id"]: seg for seg in segments}
@@ -478,6 +496,12 @@ def translate_segments(segments: list[dict], s: Settings,
             (log.dir / "cache_hits.txt").write_text(
                 f"{len(hits)} segment(s) reused from earlier translations - no AI call, no cost:\n"
                 + "\n".join(f"{i}: {by_id[i]['text']}  =>  {results[i]}" for i in hits) + "\n", encoding="utf-8")
+    notes_key = lambda text: "REVIEW NOTE|" + ckey(text)  # noqa: E731
+    review: dict[str, str] = {}                           # segment id -> what the AI could not read with certainty
+    if cache:
+        for sid in results:
+            if cache.get(notes_key(by_id[sid]["text"])):
+                review[sid] = cache.get(notes_key(by_id[sid]["text"]))
     batches = list(_batches(todo))
     done = len(segments) - len(todo)
     log.usage.cached_segments = done
@@ -487,6 +511,9 @@ def translate_segments(segments: list[dict], s: Settings,
     save_lock = threading.Lock()
 
     established: dict[str, str] = {}  # terms chosen by the model on earlier batches
+    terms_key = ckey("ESTABLISHED TERMS|" + s.document)
+    if cache and s.document:          # a resumed or repeated job keeps the terms of its first pages
+        established.update(json.loads(cache.get(terms_key) or "{}"))
 
     def context_for(batch):
         i = order[batch[0]["id"]]
@@ -524,7 +551,21 @@ def translate_segments(segments: list[dict], s: Settings,
             raise json.JSONDecodeError(str(e), raw or "", 0) from None
         log.response(n, time.time() - t0, raw, meta)
         _remember(raw, glossary, established, save_lock, s.log_dir)
+        found = _parse_notes(raw)
+        with save_lock:
+            for b in batch:
+                review.pop(b["id"], None)
+                if b["id"] in found:
+                    review[b["id"]] = found[b["id"]]
         return {str(o.get("id")): str(o.get("text", "")) for o in out if isinstance(o, dict)}, n
+
+    def broken_rules(sid, text):
+        """Mandatory rules this translation seems to break (engine/rule_check.py)."""
+        if s.provider == "none":
+            return []
+        src_text = by_id[sid]["text"]
+        locked = nl.find_exact(established, src_text) if dutch else {**established, **glossary}
+        return rule_check.findings(src_text, text, s.source_lang, s.target_lang, locked)
 
     def handle(batch):
         n = 0
@@ -570,11 +611,39 @@ def translate_segments(segments: list[dict], s: Settings,
                 break
             except Exception as e:  # noqa: BLE001
                 errs[b["id"]] = [f"translation failed: {e}"]
+        # a translation that seems to break a mandatory rule is asked for once more, with the reason
+        for b in batch:
+            sid = b["id"]
+            broken = broken_rules(sid, good[sid]) if sid in good and sid not in errs else []
+            if not broken:
+                continue
+            old_note = review.get(sid)
+            try:
+                got3, n3 = run([b], note="Your previous translation of this segment seems to break the MANDATORY "
+                                         "TRANSLATION RULES: " + "; ".join(broken) + ". Compare it with the source and "
+                                         "translate it again, complete and exact. If it was already correct, return it "
+                                         "unchanged. Previous translation: " + good[sid])
+                t = got3.get(sid)
+                left = broken_rules(sid, t) if t and not validator(b["text"], t) else None
+                if left is not None and len(left) < len(broken):
+                    good[sid] = t
+                elif old_note:
+                    review[sid] = old_note
+                log.validation(n3, [f"{sid}: rule check: {'; '.join(broken)} -> "
+                                    + ("corrected" if left == [] else "still to be checked by a person")])
+            except Stopped:
+                break
+            except Exception:  # noqa: BLE001 - the first translation is kept and flagged below
+                pass
         if cache:  # save at once, so paid work survives a pause, stop or restart
             with save_lock:
                 for sid, t in good.items():
                     if sid not in errs:
                         cache.put(ckey(by_id[sid]["text"]), t)
+                        if review.get(sid) or cache.get(notes_key(by_id[sid]["text"])):
+                            cache.put(notes_key(by_id[sid]["text"]), review.get(sid, ""))
+                if s.document and established:
+                    cache.put(terms_key, json.dumps(established, ensure_ascii=False))
                 cache.save()
         return good, errs
 
@@ -606,6 +675,12 @@ def translate_segments(segments: list[dict], s: Settings,
     for sid in by_id:
         if sid not in results:
             problems.setdefault(sid, ["not translated"])
+    for sid, text in results.items():                    # what a person must look at (shown as a flag in the editor)
+        notes = [f"Rule check: {m}" for m in broken_rules(sid, text)]
+        if review.get(sid):
+            notes.append(f"Unclear source, please check: {review[sid]}")
+        if notes:
+            problems[sid] = problems.get(sid, []) + notes
     return results, problems
 
 
