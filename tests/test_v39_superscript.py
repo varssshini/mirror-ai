@@ -55,6 +55,10 @@ class Editor(unittest.TestCase):
         self.assertIn('id="rich-sup"', (ROOT / "frontend/dutch-editor.js").read_text(encoding="utf-8"))
         self.assertIn('class="seg-sup"', (ROOT / "frontend/app.js").read_text(encoding="utf-8"))
 
+    def test_both_editors_have_the_subscript_button(self):                  # V40
+        self.assertIn('id="rich-sub"', (ROOT / "frontend/dutch-editor.js").read_text(encoding="utf-8"))
+        self.assertIn('class="seg-sub"', (ROOT / "frontend/app.js").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

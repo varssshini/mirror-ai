@@ -22,18 +22,18 @@ async function api(path, opts = {}) {
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const richText = (s) => esc(s).replace(/&lt;(\/?)(b|i|sup|sub)&gt;/g, (_, sl, t) => `<${sl}${({ b: "strong", i: "em" })[t] || t}>`);
 
-// Superscript button of the plain editor: puts <sup>…</sup> around the selected characters, or takes it off again.
-function toggleSup(ta) {
+// Superscript / subscript buttons of the plain editor: put <sup>…</sup> or <sub>…</sub> around the selected characters,
+// take it off again, or switch from one to the other (never one inside the other).
+function toggleScript(ta, tag) {
   let a = ta.selectionStart, b = ta.selectionEnd;
-  const v = ta.value, open = "<sup>", close = "</sup>";
-  let picked = v.slice(a, b);
-  if (picked.startsWith(open) && picked.endsWith(close)) picked = picked.slice(open.length, -close.length);
-  else if (v.slice(0, a).endsWith(open) && v.slice(b).startsWith(close)) { a -= open.length; b += close.length; }
-  else {
-    if (!picked || /[<>]/.test(picked)) { toast("Select the characters to raise in the text box first.", true); return; }
-    picked = open + picked + close;
-  }
-  ta.setRangeText(picked, a, b, "select");
+  const v = ta.value;
+  let picked = v.slice(a, b), had = "";
+  const whole = picked.match(/^<(sup|sub)>([^<>]*)<\/\1>$/);
+  const before = v.slice(0, a).match(/<(sup|sub)>$/);
+  if (whole) [, had, picked] = whole;
+  else if (before && v.slice(b).startsWith(`</${before[1]}>`)) { had = before[1]; a -= had.length + 2; b += had.length + 3; }
+  if (!picked || /[<>]/.test(picked)) { toast("Select the characters in the text box first.", true); return; }
+  ta.setRangeText(had === tag ? picked : `<${tag}>${picked}</${tag}>`, a, b, "select");
   ta.focus();
   ta.dispatchEvent(new Event("input"));
 }
@@ -557,14 +557,16 @@ function paintSegments(view) {
     const value = view.edits.has(s.id) ? view.edits.get(s.id) : s.target ?? "";
     li.innerHTML = `<p class="seg-src">${richText(s.source)}</p>
       ${s.translate ? `<textarea rows="${Math.min(8, Math.max(2, Math.ceil((value.length || 1) / 42)))}" aria-label="Translation of segment ${esc(s.id)}">${esc(value)}</textarea>
-      <button type="button" class="seg-sup" title="Superscript: select characters in the box, then click">x<sup>2</sup> Superscript</button>`
+      <div class="seg-scripts"><button type="button" class="seg-sup" title="Superscript: select characters in the box, then click">x<sup>2</sup> Superscript</button>
+      <button type="button" class="seg-sub" title="Subscript: select characters in the box, then click">x<sub>2</sub> Subscript</button></div>`
         : '<p class="seg-fixed">Kept as is (numbers, blanks or symbols only)</p>'}
       ${tags.length ? `<div class="seg-tags">${tags.join("")}</div>` : ""}`;
     li.classList.toggle("changed", view.edits.has(s.id));
     li.addEventListener("mouseenter", () => hot(s.id, true));
     li.addEventListener("mouseleave", () => hot(s.id, false));
     const ta = $("textarea", li);
-    $(".seg-sup", li)?.addEventListener("click", () => toggleSup(ta));
+    $(".seg-sup", li)?.addEventListener("click", () => toggleScript(ta, "sup"));
+    $(".seg-sub", li)?.addEventListener("click", () => toggleScript(ta, "sub"));
     ta?.addEventListener("input", () => {
       remember(view, s, ta.value);
       if (ta.value === (s.target ?? "")) view.edits.delete(s.id); else view.edits.set(s.id, ta.value);
