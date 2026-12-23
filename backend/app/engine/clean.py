@@ -9,6 +9,8 @@ The result is one 'clean.pdf' whose pages are the backgrounds for the translated
 PDF and for the Word export."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pymupdf
@@ -76,13 +78,43 @@ def _clean_scan(page: pymupdf.Page, pm, retype_all: bool = False, dutch: bool = 
     return buf.tobytes()
 
 
-def make_clean(src_path: str, model: DocModel, out_path: str, progress=None) -> None:
+def _erase_inputs(pm, retype_all: bool) -> str:
+    """Everything that decides what is erased on a page. The translated wording is not part of it: a corrected word
+    changes what is typeset on top of the cleaned page, not the cleaned page itself."""
+    return repr((pm.kind, pm.width, pm.height, retype_all, pm.rules, pm.cells, pm.protected,
+                 [(p.id, retyped(p, pm.kind, retype_all), p.source, list(p.bbox), p.lines, p.cell, p.size)
+                  for p in pm.paragraphs if p.lines or p.source]))   # a block added in the editor erases nothing
+
+
+def unchanged_pages(before: DocModel, after: DocModel) -> set[int]:
+    """Indices of the pages whose cleaned background is the same for both models (V41)."""
+    if len(before.pages) != len(after.pages):
+        return set()
+    return {i for i, (a, b) in enumerate(zip(before.pages, after.pages))
+            if _erase_inputs(a, before.retype_all) == _erase_inputs(b, after.retype_all)}
+
+
+def make_clean(src_path: str, model: DocModel, out_path: str, progress=None,
+               previous: str | None = None, reuse: set[int] = frozenset()) -> None:
+    """Write the cleaned backgrounds. Pages listed in `reuse` are copied, without re-encoding, from the earlier
+    clean.pdf `previous` (which may be the same file as out_path) instead of being cleaned again."""
+    old = None
+    if previous and reuse and Path(previous).exists():
+        data = Path(previous).read_bytes()
+        old = pymupdf.open("pdf", data)
+        if old.page_count != len(model.pages):
+            old = None
+        elif set(range(len(model.pages))) <= set(reuse):          # nothing to clean at all
+            Path(out_path).write_bytes(data)
+            return
+    if old is None:
+        reuse = frozenset()
     from ..languages.features import advanced
     dutch = advanced(model.source_lang, model.target_lang)
     src = pymupdf.open(src_path)
     red = pymupdf.open(src_path)  # copy we redact in place (digital pages)
-    for pm in model.pages:
-        if pm.kind != "digital":
+    for i, pm in enumerate(model.pages):
+        if pm.kind != "digital" or i in reuse:
             continue
         page = red[pm.number]
         if page.rotation:
@@ -115,8 +147,10 @@ def make_clean(src_path: str, model: DocModel, out_path: str, progress=None) -> 
                     import logging; logging.getLogger(__name__).exception("image text erase failed on page %s", pm.number + 1)
 
     out = pymupdf.open()
-    for pm in model.pages:
-        if pm.kind == "digital" or pm.kind == "image_only":
+    for i, pm in enumerate(model.pages):
+        if i in reuse:
+            out.insert_pdf(old, from_page=i, to_page=i)
+        elif pm.kind == "digital" or pm.kind == "image_only":
             out.insert_pdf(red if pm.kind == "digital" else src, from_page=pm.number, to_page=pm.number)
         else:
             sp = src[pm.number]

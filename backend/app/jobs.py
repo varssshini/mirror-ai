@@ -304,6 +304,13 @@ class JobStore:
         job.status, job.stage, job.progress, job.message = "running", "render", 90.0, "Applying your edits"
         self.save(job)
 
+        def reclean(target: Path) -> None:
+            """clean.pdf after an edit: only pages where the text to erase changed are cleaned again (V41)."""
+            from .engine.clean import unchanged_pages
+            reuse = unchanged_pages(pipeline.load_model(model_path), model)   # model_path still holds the old state
+            pipeline.make_clean(str(pipeline._source(job.dir)), model, str(target),
+                                previous=str(job.dir / "clean.pdf"), reuse=reuse)
+
         def work():
             try:
                 if dutch:
@@ -314,7 +321,7 @@ class JobStore:
                         stage=Path(temp)
                         shutil.copy2(pipeline._source(job.dir), stage / "input.pdf")
                         if scan_edit:
-                            pipeline.make_clean(str(pipeline._source(job.dir)), model, str(stage / "clean.pdf"))
+                            reclean(stage / "clean.pdf")
                         else:
                             shutil.copy2(job.dir / "clean.pdf", stage / "clean.pdf")
                         files=pipeline.render_outputs(stage, model, job.outputs, Path(job.filename).stem,self._progress(job))
@@ -325,7 +332,7 @@ class JobStore:
                         job.files=files
                 else:
                     if scan_edit:  # on scans, edited paragraphs may not have been erased yet
-                        pipeline.make_clean(str(pipeline._source(job.dir)), model, str(job.dir / "clean.pdf"))
+                        reclean(job.dir / "clean.pdf")
                     job.files = pipeline.render_outputs(job.dir, model, job.outputs, Path(job.filename).stem,
                                                         self._progress(job))
                 job.edited = sum(1 for p in model.paragraphs() if p.edited)
