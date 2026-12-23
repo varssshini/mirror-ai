@@ -147,17 +147,21 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         warnings.extend({"type":"layout_review", "message":n} for n in header_notes)
         from . import doc_fixes
         stamp_areas = {}
-        if doc_fixes.enabled(settings.source_lang, settings.target_lang):   # Swedish / French / Turkish only
+        if doc_fixes.enabled(settings.source_lang, settings.target_lang) or settings.source_lang == "ru":   # Swedish / French / Turkish / from Russian
             from . import stamps
             stamp_notes, stamp_areas = stamps.protect(doc, model)
             warnings.extend(stamp_notes)
         from .layout_regions import refine
+        if settings.source_lang == "ru":                 # Russian only: the shared step reads scans as Dutch / English
+            from .ru_layout import refine as refine_russian
+            refine = lambda doc, model, source, progress: refine_russian(doc, model, progress)  # noqa: E731
         for message in refine(doc, model, settings.source_lang,
                               lambda i,n: progress("analyze", 19, f"Refining visual layout: page {i} of {n}")):
             warnings.append({"type": "scan_review", "message": message})
-        lock(doc, model, original)
+        if settings.source_lang != "ru":                 # Russian: ru_layout has already joined the lines, numbers included
+            lock(doc, model, original)
         from .image_text import add_image_paragraphs
-        for message in add_image_paragraphs(doc, model, settings.source_lang,
+        for message in [] if settings.source_lang == "ru" else add_image_paragraphs(doc, model, settings.source_lang,
                                             lambda i,n: progress("analyze", 19, f"Reading text inside images: {i} of {n}")):
             warnings.append({"type": "scan_review", "message": message})
         if stamp_areas:                                  # blocks the later steps may have added inside a stamp
@@ -172,7 +176,7 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
                     continue
                 valid.append(p)
             pm.paragraphs=valid
-        if {"sv", "fr", "tr"} & {settings.source_lang, settings.target_lang}:   # Swedish / French / Turkish only: lines -> paragraphs, descender room
+        if {"sv", "fr", "tr"} & {settings.source_lang, settings.target_lang} or settings.target_lang == "ru":   # Swedish / French / Turkish / into Russian: lines -> paragraphs, descender room (from Russian: ru_layout)
             from .sv_layout import prepare as sv_prepare
             warnings.extend({"type": "scan_review", "message": m} for m in sv_prepare(model))
     if note:
@@ -221,6 +225,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     swedish_translation = swedish.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"
     from ..languages import tr as turkish
     turkish_translation = turkish.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"
+    from ..languages import ru as russian
+    russian_translation = russian.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"
     if adv_translation:
         # Pen marks that OCR misread as text are retired as deleted blocks: never translated or typeset.
         paras = [p for p in model.paragraphs() if not (p.rich and p.rich.get("deleted"))]
@@ -254,10 +260,13 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
                 numeric_flags[p.id] = tr_flags
             except Exception:  # noqa: BLE001
                 ptext, values = protect(p.source, ocr=p.id in scanned_ids)
+        elif russian_translation:
+            # Russian <-> English: dates, times, amounts, areas and numbers are converted by rule (ru.py)
+            ptext, values, numeric_flags[p.id] = russian.protect(p.source, settings.source_lang, settings.glossary)
         else:
             ptext, values = protect(p.source, ocr=p.id in scanned_ids)
         protected_map[p.id] = (ptext, values)
-        if (polish_translation or swedish_translation or turkish_translation) and not needs_translation(ptext):
+        if (polish_translation or swedish_translation or turkish_translation or russian_translation) and not needs_translation(ptext):
             if values:                                   # a block that is only a date or an amount: converted, not translated
                 p.target = restore(ptext, values)
                 p.flags = p.flags + numeric_flags.get(p.id, [])
@@ -307,6 +316,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         p.target = restore(tr, values) if tr is not None else None
         if turkish_translation and p.target:
             p.target = turkish.tidy(p.target)            # "10%%" -> "10%" (the figure already carries its % sign)
+        if russian_translation and p.target:
+            p.target = russian.tidy(p.target, settings.target_lang)
         if polish_translation and tr and settings.target_lang == "pl":
             tr = pl.clean_polish(tr)
             p.target = restore(tr, values)
@@ -315,6 +326,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
             p.flags = p.flags + [f"Check: {m}" for m in swedish.validate(ptext, tr) if m not in problems.get(sid, [])]
         if turkish_translation and tr is not None:
             p.flags = p.flags + [f"Check: {m}" for m in turkish.validate(ptext, tr) if m not in problems.get(sid, [])]
+        if russian_translation and tr is not None:
+            p.flags = p.flags + [f"Check: {m}" for m in russian.validate(ptext, tr, settings.source_lang) if m not in problems.get(sid, [])]
         if polish_translation and tr is not None:
             # advisory only: the translation is kept, the reviewer is told what to look at
             p.flags = p.flags + [f"Check: {m}" for m in pl.validate(ptext, tr) if m not in problems.get(sid, [])]

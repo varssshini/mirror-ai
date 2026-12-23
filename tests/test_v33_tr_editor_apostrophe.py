@@ -80,7 +80,7 @@ class TurkishEditorApostrophe(unittest.TestCase):
     def test_every_editor_language_sends_no_untouched_blocks(self):
         """V34: the user asked for the fix in all languages (V33 had it for Turkish only and kept the others as in V32)."""
         from app.languages.features import ADVANCED
-        self.assertEqual(ADVANCED, {"nl", "pl", "sv", "fr", "tr"}, "editor languages changed: update this test")
+        self.assertEqual(ADVANCED, {"nl", "pl", "sv", "fr", "tr", "ru"}, "editor languages changed: update this test")
         for code in sorted(ADVANCED):
             for pair in ((code, "en"), ("en", code)):
                 result = run_editor(*pair)

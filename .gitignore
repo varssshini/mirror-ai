@@ -4,3 +4,4 @@ storage/
 __pycache__/
 *.pyc
 LOG/
+ocr_ru/
