@@ -626,8 +626,8 @@ function paintSegments(view) {
     if (s.fit?.scale && s.fit.scale < 0.9) tags.push(`<span class="tag">Set at ${Math.round(s.fit.scale * 100)}% size</span>`);
     if (s.edited) tags.push('<span class="tag ok">Edited</span>');
     const value = view.edits.has(s.id) ? view.edits.get(s.id) : s.target ?? "";
-    li.innerHTML = `<p class="seg-src">${richText(s.source)}</p>
-      ${s.translate ? `<textarea rows="${Math.min(8, Math.max(2, Math.ceil((value.length || 1) / 42)))}" aria-label="Translation of segment ${esc(s.id)}">${esc(value)}</textarea>
+    li.innerHTML = `<p class="seg-src" dir="auto">${richText(s.source)}</p>
+      ${s.translate ? `<textarea dir="auto" rows="${Math.min(8, Math.max(2, Math.ceil((value.length || 1) / 42)))}" aria-label="Translation of segment ${esc(s.id)}">${esc(value)}</textarea>
       <div class="seg-scripts"><button type="button" class="seg-sup" title="Superscript: select characters in the box, then click">x<sup>2</sup> Superscript</button>
       <button type="button" class="seg-sub" title="Subscript: select characters in the box, then click">x<sub>2</sub> Subscript</button></div>`
         : '<p class="seg-fixed">Kept as is (numbers, blanks or symbols only)</p>'}

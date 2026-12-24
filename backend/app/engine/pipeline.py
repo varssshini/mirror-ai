@@ -130,9 +130,13 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
 
     progress("analyze", 2, f"Reading layout of {doc.page_count} page(s)")
     # raised / lowered glyphs (m², CO₂, footnote marks, ordinals) become <sup>/<sub> in every language (V39)
-    model = analyze(doc, lambda i, n: progress("analyze", 2 + 18 * i / n, f"Reading layout: page {i} of {n}"))
+    model = analyze(doc, lambda i, n: progress("analyze", 2 + 18 * i / n, f"Reading layout: page {i} of {n}"),
+                    **({"arabic": True} if settings.source_lang == "ar" else {}))
     model.source_lang, model.target_lang = settings.source_lang, settings.target_lang
     warnings = []
+    if "ar" in (settings.source_lang, settings.target_lang) and settings.provider != "none":
+        from .ar_layout import join_clauses
+        join_clauses(model)
     from ..languages import nl
     from ..languages.features import advanced
     if advanced(settings.source_lang, settings.target_lang) and settings.provider != "none":
@@ -185,7 +189,14 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     if wm_rows:
         warnings.append({"type": "watermark", "message": watermark.summarize(wm_rows)})
     image_pages = [pm.number + 1 for pm in model.pages if pm.kind == "image_only"]
-    if image_pages:
+    if image_pages and settings.source_lang == "ar":     # scans are not read yet: nothing doubtful goes to the AI
+        warnings.append({"type": "no_text", "pages": image_pages,
+                         "message": f"Page(s) {', '.join(map(str, image_pages))} are scans. Arabic scans cannot be read yet; "
+                                    "these pages are copied unchanged and are NOT translated."})
+        if len(image_pages) == len(model.pages):
+            raise ValueError("This Arabic PDF is a scan. Arabic scans cannot be read yet, only PDFs with real text. "
+                             "Nothing was sent to the AI.")
+    elif image_pages:
         warnings.append({"type": "no_text", "pages": image_pages,
                          "message": f"Page(s) {', '.join(map(str, image_pages))} have no text layer. "
                                     "Run OCR on them first; they are copied unchanged."})
@@ -227,6 +238,14 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     turkish_translation = turkish.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"
     from ..languages import ru as russian
     russian_translation = russian.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"
+    from ..languages import ar as arabic
+    arabic_translation = arabic.direction(settings.source_lang, settings.target_lang) and settings.provider != "none"
+    if settings.source_lang == "ar":
+        from .ar_text import unreadable
+        bad = unreadable(model)
+        if bad:
+            warnings.append({"type": "ocr_uncertain", "pages": bad, "message": f"Page(s) {', '.join(map(str, bad))}: the PDF "
+                             "stores wrong letters for its font. Compare these pages with the original."})
     if adv_translation:
         # Pen marks that OCR misread as text are retired as deleted blocks: never translated or typeset.
         paras = [p for p in model.paragraphs() if not (p.rich and p.rich.get("deleted"))]
@@ -263,10 +282,14 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         elif russian_translation:
             # Russian <-> English: dates, times, amounts, areas and numbers are converted by rule (ru.py)
             ptext, values, numeric_flags[p.id] = russian.protect(p.source, settings.source_lang, settings.glossary)
+        elif arabic_translation:
+            # Arabic <-> English: dates, times, amounts, areas and percentages are written by rule (ar.py)
+            ptext, values, notes = arabic.protect(p.source, settings.source_lang)
+            numeric_flags[p.id] = p.flags + notes
         else:
             ptext, values = protect(p.source, ocr=p.id in scanned_ids)
         protected_map[p.id] = (ptext, values)
-        if (polish_translation or swedish_translation or turkish_translation or russian_translation) and not needs_translation(ptext):
+        if (polish_translation or swedish_translation or turkish_translation or russian_translation or arabic_translation) and not needs_translation(ptext):
             if values:                                   # a block that is only a date or an amount: converted, not translated
                 p.target = restore(ptext, values)
                 p.flags = p.flags + numeric_flags.get(p.id, [])
@@ -290,6 +313,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         glossary.update(DEFAULT_GLOSSARY.get((settings.source_lang, settings.target_lang), {}))
     if profile:
         glossary.update(profile.GLOSSARY if settings.target_lang == "en" else {})
+    if arabic_translation and settings.target_lang == "ar":
+        glossary.update(arabic.TO_ARABIC_GLOSSARY)
     glossary.update(settings.glossary or {})
     settings.glossary = glossary
     if settings.provider == "local":                     # translation models work better with the real figures
@@ -318,6 +343,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
             p.target = turkish.tidy(p.target)            # "10%%" -> "10%" (the figure already carries its % sign)
         if russian_translation and p.target:
             p.target = russian.tidy(p.target, settings.target_lang)
+        if arabic_translation and p.target:
+            p.target = arabic.tidy(p.target, settings.target_lang)
         if polish_translation and tr and settings.target_lang == "pl":
             tr = pl.clean_polish(tr)
             p.target = restore(tr, values)
@@ -328,6 +355,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
             p.flags = p.flags + [f"Check: {m}" for m in turkish.validate(ptext, tr) if m not in problems.get(sid, [])]
         if russian_translation and tr is not None:
             p.flags = p.flags + [f"Check: {m}" for m in russian.validate(ptext, tr, settings.source_lang) if m not in problems.get(sid, [])]
+        if arabic_translation and tr is not None:
+            p.flags = p.flags + [f"Check: {m}" for m in arabic.validate(ptext, tr, settings.source_lang) if m not in problems.get(sid, [])]
         if polish_translation and tr is not None:
             # advisory only: the translation is kept, the reviewer is told what to look at
             p.flags = p.flags + [f"Check: {m}" for m in pl.validate(ptext, tr) if m not in problems.get(sid, [])]
@@ -372,7 +401,12 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     progress("clean", 80, "Removing the original text, keeping lines, tables and images")
     make_clean(str(src), doc_fixes.erase_margin(model) if fixes else model, str(job_dir / "clean.pdf"),
                lambda i, n: progress("clean", 80 + 10 * i / n, f"Cleaning page {i} of {n}"))
-    if house:
+    if arabic_translation:                               # the text starts at the other margin
+        from . import ar_layout
+        ar_layout.swap_sides(model)
+    if arabic_translation and settings.target_lang == "ar":
+        ar_layout.apply(model)
+    elif house:
         house_style.apply(model)                         # after cleaning, which needs the source's own sizes
     elif settings.provider != "none":
         warnings.append({"type": "layout_review", "message": "Calibri is not installed on this computer: the "

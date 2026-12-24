@@ -240,6 +240,9 @@ def _plan_like_pdf(p, text: str, pm, advanced_pair: bool, planner=None):
 
 def _flow_paragraph(it: _Item, before: float, cont_left: float, cont_right: float) -> str:
     """An ordinary Word paragraph (no frame) inside a container spanning cont_left..cont_right (pt)."""
+    if it.p.family == "arabic":
+        from .ar_layout import word_paragraph
+        return word_paragraph(it, before, cont_left, cont_right)
     p, plan = it.p, it.plan
     left, right = it.left, it.right
     # Word measures text a little differently from the typesetter, so the right edge is not simply the PDF's:
@@ -478,7 +481,11 @@ def export_docx(model: DocModel, clean_path: str, out_path: str, title: str = ""
         _anchor_background(para.add_run(), img, pm.width, pm.height, idx)
 
         items: list[_Item] = []
-        for p in pm.paragraphs:
+        arabic = any(p.family == "arabic" for p in pm.paragraphs)
+        if arabic:                        # into Arabic: the places the PDF was drawn with
+            from .ar_layout import word_items
+            items = word_items(model, pm, _Item)
+        for p in [] if arabic else pm.paragraphs:
             if not retyped(p, pm.kind, model.retype_all):
                 continue
             if p.rich is not None:

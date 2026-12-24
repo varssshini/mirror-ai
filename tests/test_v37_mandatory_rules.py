@@ -6,7 +6,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "backend"))
 from app.engine import translate as T
 from app.engine.rule_check import findings as F
 from app.languages.common_rules import ENGLISH_FIGURES_RULES, MANDATORY_RULES
-from app.languages import ru
+from app.languages import ar, ru
 
 
 def job(answers, text, src="en", tgt="fr", **kw):
@@ -43,6 +43,8 @@ class Everywhere(unittest.TestCase):
                 last = MANDATORY_RULES + (ENGLISH_FIGURES_RULES if tgt == "en" else "")      # V42
                 if ru.direction(src, tgt):       # V48: the client's own Russian prompts win over the rulebook, for Russian only
                     last += ru.PRECEDENCE + (ru.PRECEDENCE_TO_RUSSIAN if tgt == "ru" else ru.PRECEDENCE_TO_ENGLISH)
+                if ar.direction(src, tgt):       # V52: the same for the client's Arabic prompts, for Arabic only
+                    last += ar.PRECEDENCE_TO_ARABIC if tgt == "ar" else ar.PRECEDENCE_TO_ENGLISH
                 self.assertTrue(seen["s"].endswith(last), (src, tgt))
 
 

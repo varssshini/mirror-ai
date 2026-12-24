@@ -290,7 +290,11 @@ def render_pdf(model: DocModel, clean_path: str, out_path: str, use_target: bool
     from ..languages import pl as polish_rules
     # the collision-aware planner for Polish jobs is opt-in (MIRROR_PL_LAYOUT=1); the V11 layout is the default
     polish = polish_rules.direction(model.source_lang, model.target_lang) and use_target and os.environ.get("MIRROR_PL_LAYOUT") == "1"
-    for pm in model.pages:
+    arabic = use_target and any(p.family == "arabic" for p in model.paragraphs())
+    if arabic:                                               # into Arabic: right to left, joined letters
+        from .ar_layout import draw as draw_arabic
+        draw_arabic(doc, model)
+    for pm in [] if arabic else model.pages:
         page = doc[pm.number]
         pl_ctx = None
         if polish:

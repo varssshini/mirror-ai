@@ -477,6 +477,10 @@ def translate_segments(segments: list[dict], s: Settings,
     if s.source_lang == "en" and s.target_lang == "tr":  # tr -> en arrives through the source-language profile above
         from ..languages import tr as turkish_rules
         system += "\n" + turkish_rules.TO_TURKISH
+    from ..languages import ar
+    arabic = ar.direction(s.source_lang, s.target_lang)
+    if arabic and s.target_lang == "ar":                 # ar -> en arrives through the source-language profile above
+        system += "\n" + ar.TO_ARABIC
     from ..languages import ru
     russian = ru.direction(s.source_lang, s.target_lang)
     if russian and s.target_lang == "ru":                # ru -> en arrives through the source-language profile above
@@ -486,6 +490,8 @@ def translate_segments(segments: list[dict], s: Settings,
         system += ENGLISH_FIGURES_RULES
     if russian:                                          # Russian only: the client's Russian prompts win over the rulebook
         system += ru.PRECEDENCE + (ru.PRECEDENCE_TO_RUSSIAN if s.target_lang == "ru" else ru.PRECEDENCE_TO_ENGLISH)
+    if arabic:                                           # Arabic only: the client's Arabic modules win over the rulebook
+        system += ar.PRECEDENCE_TO_ARABIC if s.target_lang == "ar" else ar.PRECEDENCE_TO_ENGLISH
     validator = nl.validate if dutch and s.provider != "none" else check
     if russian and s.target_lang == "ru" and s.provider != "none":
         validator = ru.check                             # small numbers are visible to the AI there: they are compared

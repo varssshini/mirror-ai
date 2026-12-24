@@ -31,6 +31,7 @@ NEG_SOURCE = {
     "tr": _w(r"değil(?:dir)?|(?!taşınmaz|ay[rn]\w*lmaz)\w{2,}m[ae]z(?:lar|ler)?"),  # not "real estate", "integral"
     "ru": _w(r"(?:не|нельзя|никогда)(?!\s+(?:позднее|позже|ранее|раньше|менее|более|меньше|больше|только|чаще|реже|выше|ниже|"
              r"превыша\w+|свыше|считая|урегулирован\w+))"),
+    "ar": _w(r"[وف]?(?:لا|لن|ليس|ليست|يحظر|يُحظر)(?!\s+(?:تقل|يقل|تتجاوز|يتجاوز|تزيد|يزيد|سيما|يتجزأ|غير))"),
 }
 # Anything that can carry a negative, a prohibition or a restriction in a target text (wide on purpose).
 NEG_TARGET = {
@@ -46,6 +47,7 @@ NEG_TARGET = {
     "pl": re.compile(r"\b(?:nie\w*|bez|ani|żad\w*|nigdy|zakaz\w*|zabron\w*|brak\w*|wyłącz\w*)\b", _I),
     "tr": re.compile(r"değil|yok|hiç|yasak|hariç|(?<!taşın)m[ae]z|m[ae]d[ıi]|m[ae]m[ae]|m[ae]y[ıiae]|m[ae]ks[ıi]z|\w{3}s[ıiuü]z", _I),
     "ru": re.compile(r"\b(?:не\w*|нет|нельзя|ни|ничего|никак\w*|никогда|никто|без|кроме|исключ\w*|запре\w*|отсутств\w*|отказ\w*|освобожд\w*)\b", _I),
+    "ar": re.compile(r"(?<!\w)[وفبل]?(?:لا|لن|لم|ليس\w*|غير|دون|بدون|عدم|ما لم|إلا|باستثناء|سوى|حتى|قبل|يحظر|حظر|ممنوع|يمتنع|يمنع|باطل\w*|لاغ\w*)(?!\w)"),
 }
 MUST = {
     "en": _w(r"shall|must|is required to|are required to|is obliged to|undertakes? to"),
@@ -57,6 +59,7 @@ MUST = {
     "es": _w(r"debe|deben|deberá|deberán|se obliga"),
     "pl": _w(r"musi|muszą|zobowiązan\w+|obowiązan\w+"),
     "tr": re.compile(r"\b(?:zorunda\w*|zorunlu\w*|yükümlü\w*|mecbur\w*|taahhüt eder\w*)", _I),
+    "ar": _w(r"[وف]?(?:يجب|يلتزم|تلتزم|يلتزمان|يتعين|يتعهد|تتعهد|ملزم\w*)"),
     "ru": _w(r"обязан[аоы]?|обязу[ею]тся|долж(?:ен|на|но|ны)"),
 }
 MAY = {
@@ -69,6 +72,7 @@ MAY = {
     "es": _w(r"puede|pueden|podrá|podrán"),
     "pl": _w(r"może|mogą|można"),
     "tr": re.compile(r"\w[ae]bil(?:ir|ecek)", _I),
+    "ar": _w(r"[وف]?(?:يجوز|يحق|يمكن)"),
     "ru": _w(r"вправе|может|могут|можно|имеет право|имеют право"),
 }
 _FORMS = (r"GmbH(?: & Co\. KG)?|LLC|L\.L\.C\.|LLP|L\.P\.|Inc\.?|Corp\.?|Corporation|Ltd\. Şti\.|Ltd\.?|Limited|PLC|plc|"

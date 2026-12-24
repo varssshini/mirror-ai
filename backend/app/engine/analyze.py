@@ -402,7 +402,7 @@ def _family(font: str, page_kind: str) -> str:
     return "sans"  # scans too: OCR layers name no real font, and most office documents use a sans
 
 
-def _group_paragraphs(lines: list[Line]) -> list[list[Line]]:
+def _group_paragraphs(lines: list[Line], list_start=LIST_START) -> list[list[Line]]:
     lines = sorted(lines, key=lambda l: (l.bbox[1], l.bbox[0]))
     paras: list[list[Line]] = []
     for ln in lines:
@@ -438,7 +438,7 @@ def _group_paragraphs(lines: list[Line]) -> list[list[Line]]:
                 continue
             if SENT_END.search(last.text) and len(para) == 1 and _line_is_heading(last):
                 continue
-            if LIST_START.match(ln.text) and not centered:
+            if list_start.match(ln.text) and not centered:
                 continue
             if _all_bold(ln) != _all_bold(last):
                 continue
@@ -540,8 +540,8 @@ def _para_text(para: list[Line]) -> tuple[str, bool, bool]:
 
 
 def build_paragraphs(page_no: int, lines: list[Line], cells: list[tuple], rules: list[tuple],
-                     pw: float, ph: float, kind: str) -> list[Paragraph]:
-    groups = _group_paragraphs(lines)
+                     pw: float, ph: float, kind: str, list_start=LIST_START) -> list[Paragraph]:
+    groups = _group_paragraphs(lines, list_start)
     free_lines = [l for l in lines if l.cell < 0]
     if free_lines:
         xs0 = sorted(l.bbox[0] for l in free_lines)
@@ -698,7 +698,8 @@ def _merge_cells(own: list[tuple], extra: list[tuple]) -> list[tuple]:
 
 
 # --------------------------------------------------------------------------- entry
-def analyze(doc: pymupdf.Document, progress=None, script_tags: bool = True) -> DocModel:
+def analyze(doc: pymupdf.Document, progress=None, script_tags: bool = True, arabic: bool = False) -> DocModel:
+    """arabic: the source is Arabic, which is read from right to left (ar_text.py). Digital pages only."""
     pages = []
     for i, page in enumerate(doc):
         if page.rotation:
@@ -716,7 +717,12 @@ def analyze(doc: pymupdf.Document, progress=None, script_tags: bool = True) -> D
         if TABLE_MODE == "both":
             cells = _merge_cells(cells, _cells_from_find_tables(page, rules))
         pm = Page(number=i, width=pw, height=ph, kind=kind, cells=cells, rules=rules)
-        if kind != "image_only":
+        if arabic and kind == "digital":
+            from .ar_text import paragraphs as arabic_paragraphs
+            pm.paragraphs, pm.skipped_lines = arabic_paragraphs(page, i, cells, rules, pw, ph)
+        elif arabic:
+            pm.kind = "image_only"                       # a scan: its text layer cannot be trusted, the page stays as it is
+        elif kind != "image_only":
             lines, skipped = extract_lines(page, cells, script_tags)
             if kind == "scanned" and img is not None:
                 scan_styles(lines, img, pw, rule_mask)
