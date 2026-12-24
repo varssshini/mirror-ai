@@ -1,11 +1,13 @@
-"""LOCK of French, Italian, Polish, Dutch, Swedish and Turkish, to and from English (V47, before the Russian work).
+"""LOCK of French, Italian, Polish, Dutch, Swedish and Turkish (V47) and Russian (V51), to and from English.
 
-Records, for each of the 12 directions, the complete instructions sent to the AI and everything the program makes from a
+Records, for each of the 14 directions, the complete instructions sent to the AI and everything the program makes from a
 digital and a scanned sample page with a stand-in AI: texts, positions, flags, warnings, PDF pixels and Word content.
 tests/test_lock_languages.py compares every run with tests/golden/language_lock.json.
 
 Re-record ONLY when the user asks to change one of these languages, or asks for a change to all languages:
-    python tools/language_lock.py            Say so in the release notes and look at what changed first."""
+    python tools/language_lock.py            Say so in the release notes and look at what changed first.
+To lock one more language, add it below and record only what is new; everything already recorded stays as it is:
+    python tools/language_lock.py --add"""
 import hashlib, json, os, pathlib, shutil, sys, tempfile, zipfile
 from unittest import mock
 
@@ -16,12 +18,12 @@ sys.path.insert(0, str(ROOT / "backend"))
 GOLD = ROOT / "tests" / "golden" / "language_lock.json"
 ARIAL = "C:/Windows/Fonts/arial.ttf"
 
-LOCKED = ("fr", "it", "nl", "pl", "sv", "tr")
+LOCKED = ("fr", "it", "nl", "pl", "sv", "tr", "ru")
 PAIRS = [f"{x}>en" for x in LOCKED] + [f"en>{x}" for x in LOCKED]
 # the languages' own files, and the engine files that exist for one of them
 FILES = [f"languages/{x}.py" for x in LOCKED] + [f"engine/{x}.py" for x in (
     "doc_fixes", "dutch_layout", "dutch_scan", "handwriting", "layout_lock", "pl_layout", "pl_ocr", "stamps", "sv_layout",
-    "tr_layout", "tr_ocr", "tr_repair", "tr_words")]
+    "tr_layout", "tr_ocr", "tr_repair", "tr_words", "ru_layout", "ru_ocr")]
 
 TEXT = {
     "fr": ["CONTRAT DE BAIL", "Le locataire paie un loyer de 1 234,56 € le 1er janvier 2026.", "La surface est de 87,35 m² au 2e étage.",
@@ -36,6 +38,8 @@ TEXT = {
            "Hyresvärden avhjälper fel inom 14 dagar, punkt 4.1.2.", "Deposition: 28 000 kr (10 %)"],
     "tr": ["KİRA SÖZLEŞMESİ", "Kiracı 01.01.2026 tarihinde 1.234,56 TL kira öder.", "Alan 2. katta 87,35 m²'dir.",
            "Kiraya veren kusurları 14 gün içinde giderir, madde 4.1.2.", "Depozito: 28.000,00 TL (%10)"],
+    "ru": ["ДОГОВОР АРЕНДЫ", "Арендатор платит арендную плату 25 700,50 руб. до 01.02.2026.", "Площадь помещения 87,35 кв. м на 2 этаже.",
+           "Арендодатель устраняет недостатки в течение 14 дней, пункт 4.1.2.", "Обеспечительный платеж: 28 000,00 руб. (10 %)"],
     "en": ["LEASE AGREEMENT", "The tenant pays a rent of $1,234.56 on January 1, 2026.", "The area is 87.35 m² on the 2nd floor.",
            "The landlord remedies defects within 14 days, clause 4.1.2.", "Security deposit: $28,000.00 (10%)"],
 }
@@ -67,7 +71,7 @@ def files() -> dict:
 
 def run(pair: str, scan: bool) -> dict:
     """The whole program on one sample. Tesseract is switched off, so installing it does not disturb the lock."""
-    from app.engine import pipeline, pl_ocr, tr_ocr, translate
+    from app.engine import pipeline, pl_ocr, ru_ocr, tr_ocr, translate
     src, tgt = pair.split(">")
     system = []
 
@@ -82,7 +86,8 @@ def run(pair: str, scan: bool) -> dict:
         sample(job / "input.pdf", src, scan)
         with mock.patch.object(translate, "make_provider", lambda s: StandIn(s)), \
                 mock.patch.dict(os.environ, {"TESSERACT_CMD": str(folder / "none.exe")}), \
-                mock.patch.object(pl_ocr, "_candidates", lambda: []), mock.patch.object(tr_ocr, "_candidates", lambda: []):
+                mock.patch.object(pl_ocr, "_candidates", lambda: []), mock.patch.object(tr_ocr, "_candidates", lambda: []), \
+                mock.patch.object(ru_ocr, "find", lambda: None):
             try:
                 res = pipeline.run(job, translate.Settings(provider="anthropic", model="x", source_lang=src, target_lang=tgt,
                                                            glossary={}), ["pdf", "docx"], True, "t", lambda *a: None)
@@ -99,14 +104,21 @@ def run(pair: str, scan: bool) -> dict:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def record() -> dict:
+def record(skip=()) -> dict:
     from concurrent.futures import ProcessPoolExecutor
-    names = [(pair, scan) for pair in PAIRS for scan in (False, True)]
+    names = [(pair, scan) for pair in PAIRS for scan in (False, True)
+             if f"{pair} {'scan' if scan else 'digital'}" not in skip]
     with ProcessPoolExecutor(3) as pool:
         got = list(pool.map(run, *zip(*names)))
     return {"files": files(), "runs": {f"{p} {'scan' if s else 'digital'}": r for (p, s), r in zip(names, got)}}
 
 
 if __name__ == "__main__":
-    GOLD.write_text(json.dumps(record(), ensure_ascii=False, indent=1), encoding="utf-8")
+    if "--add" in sys.argv:
+        old = json.loads(GOLD.read_text(encoding="utf-8"))
+        new = record(skip=old["runs"])
+        new = {k: {**new[k], **old[k]} for k in ("files", "runs")}       # what is already locked wins
+    else:
+        new = record()
+    GOLD.write_text(json.dumps(new, ensure_ascii=False, indent=1), encoding="utf-8")
     print("recorded", GOLD)

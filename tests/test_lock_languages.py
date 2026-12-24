@@ -1,5 +1,5 @@
-"""LOCK (V47): French, Italian, Polish, Dutch, Swedish and Turkish must stay exactly as they are while other languages are
-worked on. If this fails, a change leaked into a locked language: limit it to the new language, do not re-record.
+"""LOCK (V47, Russian V51): French, Italian, Polish, Dutch, Swedish, Turkish and Russian must stay exactly as they are while
+other languages are worked on. If this fails, a change leaked into a locked language: limit it to the new language, do not re-record.
 See tools/language_lock.py."""
 import json, os, pathlib, sys, unittest
 

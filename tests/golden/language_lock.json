@@ -6,6 +6,7 @@
   "languages/pl.py": "d4f570dd82ee0657c7c2",
   "languages/sv.py": "f8a56581b35e7034c19f",
   "languages/tr.py": "69b44612c5823308d151",
+  "languages/ru.py": "2fff62e89ef4f6dbebcf",
   "engine/doc_fixes.py": "4fbf0a81b03efcbbbc4a",
   "engine/dutch_layout.py": "56531e2bca09a66c37f5",
   "engine/dutch_scan.py": "2ea65a112c3fccb6d92b",
@@ -18,9 +19,402 @@
   "engine/tr_layout.py": "8e2d6a4cf85a79d455e3",
   "engine/tr_ocr.py": "a9f1c9e74dfd948a3d2c",
   "engine/tr_repair.py": "9ae95e416290aef872ad",
-  "engine/tr_words.py": "25cc67fabc0cfb436c61"
+  "engine/tr_words.py": "25cc67fabc0cfb436c61",
+  "engine/ru_layout.py": "de1b89c4ebe2306a4d51",
+  "engine/ru_ocr.py": "f95acad40cf51ec53a2c"
  },
  "runs": {
+  "ru>en digital": {
+   "instructions": [
+    "79cde5bf50cc2a47bd9e"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      192.2,
+      113.0
+     ],
+     "ДОГОВОР АРЕНДЫ",
+     "Zz ДОГОВОР АРЕНДЫ",
+     [
+      "Rule check: fixed term not used: договор = Agreement",
+      "Check: Russian text left in the translation: ДОГОВОР, АРЕНДЫ"
+     ],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      391.6,
+      162.3
+     ],
+     "Арендатор платит арендную плату 25 700,50 руб. до 01.02.2026.",
+     "Zz Арендатор платит арендную плату 25,700.50 RUB до February 1, 2026.",
+     [
+      "Rule check: fixed term not used: арендатор = Tenant",
+      "Check: Russian text left in the translation: Арендатор, платит, арендную"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      288.4,
+      212.3
+     ],
+     "Площадь помещения 87,35 кв. м на 2 этаже.",
+     "Zz Площадь помещения 87.35 sq. m на 2 этаже.",
+     [
+      "Check: Russian text left in the translation: Площадь, помещения, на"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      409.2,
+      262.3
+     ],
+     "Арендодатель устраняет недостатки в течение 14 дней, пункт 4.1.2.",
+     "Zz Арендодатель устраняет недостатки в течение 14 дней, пункт 4.1.2.",
+     [
+      "Rule check: fixed term not used: арендодатель = Landlord",
+      "Check: Russian text left in the translation: Арендодатель, устраняет, недостатки"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      308.2,
+      312.3
+     ],
+     "Обеспечительный платеж: 28 000,00 руб. (10 %)",
+     "Zz Обеспечительный платеж: 28,000 RUB (10%)",
+     [
+      "Rule check: fixed term not used: обеспечительный платеж = security deposit",
+      "Check: Russian text left in the translation: Обеспечительный, платеж"
+     ],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "flagged",
+    "layout_review",
+    "layout_review",
+    "layout_review",
+    "layout_review",
+    "layout_review",
+    "rule_check"
+   ],
+   "pdf": [
+    "f9600077456082308a6b"
+   ],
+   "word": "360102dbfc57e0cb4052"
+  },
+  "ru>en scan": {
+   "instructions": [
+    "0cd0d7e3e77ae64447d3"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      192.2,
+      117.2
+     ],
+     "ДОГОВОР АРЕНДЫ",
+     "Zz ДОГОВОР АРЕНДЫ",
+     [
+      "Rule check: fixed term not used: договор = Agreement",
+      "Check: Russian text left in the translation: ДОГОВОР, АРЕНДЫ"
+     ],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      391.6,
+      165.7
+     ],
+     "Арендатор платит арендную плату 25 700,50 руб. до 01.02.2026.",
+     "Zz Арендатор платит арендную плату 25,700.50 RUB до February 1, 2026.",
+     [
+      "Rule check: fixed term not used: арендатор = Tenant",
+      "Check: Russian text left in the translation: Арендатор, платит, арендную"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      288.4,
+      215.7
+     ],
+     "Площадь помещения 87,35 кв. м на 2 этаже.",
+     "Zz Площадь помещения 87.35 sq. m на 2 этаже.",
+     [
+      "Check: Russian text left in the translation: Площадь, помещения, на"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      409.2,
+      265.7
+     ],
+     "Арендодатель устраняет недостатки в течение 14 дней, пункт 4.1.2.",
+     "Zz Арендодатель устраняет недостатки в течение 14 дней, пункт 4.1.2.",
+     [
+      "Rule check: fixed term not used: арендодатель = Landlord",
+      "Check: Russian text left in the translation: Арендодатель, устраняет, недостатки"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      308.2,
+      315.7
+     ],
+     "Обеспечительный платеж: 28 000,00 руб. (10 %)",
+     "Zz Обеспечительный платеж: 28,000 RUB (10%)",
+     [
+      "Rule check: fixed term not used: обеспечительный платеж = security deposit",
+      "Check: Russian text left in the translation: Обеспечительный, платеж"
+     ],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "flagged",
+    "layout_review",
+    "layout_review",
+    "layout_review",
+    "layout_review",
+    "layout_review",
+    "rule_check"
+   ],
+   "pdf": [
+    "2ebc7bc28fd495743b3f"
+   ],
+   "word": "620eedb9d07528b42d99"
+  },
+  "en>ru digital": {
+   "instructions": [
+    "8ce181ad8b5cf04080ea"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      113.0
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      162.3
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of 1 234,56 USD on 1 января 2026 г.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      212.3
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87,35 м² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      262.3
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [
+      "Check: English text left in the translation: The landlord remedies defects within"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      312.3
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: 28 000,00 USD (10 %) [Примечание переводчика: сумма цифрами и сумма прописью в оригинале не совпадают.]",
+     [
+      "Amount in figures (28,000.00) does not match the amount in words (10%): translated as written, with a translator's note"
+     ],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "flagged",
+    "layout_review",
+    "layout_review",
+    "overflow"
+   ],
+   "pdf": [
+    "92860506968e52c73377"
+   ],
+   "word": "7d16394c4d7f7e5fe33a"
+  },
+  "en>ru scan": {
+   "instructions": [
+    "d5c65adb75935a5698af"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      197.6,
+      117.9
+     ],
+     "LEASE AGREEMENT",
+     "Zz LEASE AGREEMENT",
+     [],
+     "calibri",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      334.4,
+      166.2
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "Zz The tenant pays a rent of 1 234,56 USD on 1 января 2026 г.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      243.9,
+      216.2
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "Zz The area is 87,35 м² on the 2nd floor.",
+     [],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      349.0,
+      266.2
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "Zz The landlord remedies defects within 14 days, clause 4.1.2.",
+     [
+      "Check: English text left in the translation: The landlord remedies defects within"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.0,
+      231.7,
+      316.2
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "Zz Security deposit: 28 000,00 USD (10 %) [Примечание переводчика: сумма цифрами и сумма прописью в оригинале не совпадают.]",
+     [
+      "Amount in figures (28,000.00) does not match the amount in words (10%): translated as written, with a translator's note"
+     ],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "flagged",
+    "layout_review",
+    "layout_review",
+    "overflow",
+    "scan_review"
+   ],
+   "pdf": [
+    "a69c5c235582e88ebfb3"
+   ],
+   "word": "d083a17298ab8ecc7cce"
+  },
   "fr>en digital": {
    "instructions": [
     "abef97082cdb0c7b259d"
