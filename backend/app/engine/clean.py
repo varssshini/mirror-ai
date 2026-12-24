@@ -9,6 +9,9 @@ The result is one 'clean.pdf' whose pages are the backgrounds for the translated
 PDF and for the Word export."""
 from __future__ import annotations
 
+import os
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -19,9 +22,12 @@ from .analyze import SCAN_DPI, page_image, rules_mask_from_image
 from .model import DocModel, retyped
 
 
-def _clean_scan(page: pymupdf.Page, pm, retype_all: bool = False, dutch: bool = False) -> bytes:
-    img = page_image(page, 300 if dutch else SCAN_DPI)
-    s = img.shape[1] / page.rect.width
+WORKERS = 2 if (os.cpu_count() or 1) >= 4 else 1        # scanned pages cleaned at once: a third saved no time, only cost memory
+
+
+def _clean_scan(img: np.ndarray, page_width: float, pm, retype_all: bool = False, dutch: bool = False) -> bytes:
+    """Only pictures and numbers in here, never the PDF library: it runs on several threads at once (V53)."""
+    s = img.shape[1] / page_width
     horiz, vert = rules_mask_from_image(img)
     protect_mask = cv2.dilate(cv2.bitwise_or(horiz, vert), np.ones((3, 3), np.uint8))
     gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
@@ -76,6 +82,24 @@ def _clean_scan(page: pymupdf.Page, pm, retype_all: bool = False, dutch: bool = 
         return buf.tobytes()
     ok, buf = cv2.imencode(".jpg", cv2.cvtColor(out, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
     return buf.tobytes()
+
+
+def _cleaned_scans(src, model: DocModel, reuse, dutch: bool):
+    """The cleaned pictures of the scanned pages, in page order. The pages are drawn here, on the caller's thread,
+    because PyMuPDF must not be used by two threads; at most WORKERS pages are in memory (V53)."""
+    todo = [pm for i, pm in enumerate(model.pages) if i not in reuse and pm.kind not in ("digital", "image_only")]
+    with ThreadPoolExecutor(WORKERS, thread_name_prefix="clean") as pool:
+        waiting: deque = deque()
+        for pm in todo:
+            if len(waiting) >= WORKERS:
+                yield waiting.popleft().result()
+            sp = src[pm.number]
+            if sp.rotation:
+                sp.remove_rotation()
+            waiting.append(pool.submit(_clean_scan, page_image(sp, 300 if dutch else SCAN_DPI), sp.rect.width, pm,
+                                       model.retype_all, dutch))
+        while waiting:
+            yield waiting.popleft().result()
 
 
 def _erase_inputs(pm, retype_all: bool) -> str:
@@ -147,17 +171,15 @@ def make_clean(src_path: str, model: DocModel, out_path: str, progress=None,
                     import logging; logging.getLogger(__name__).exception("image text erase failed on page %s", pm.number + 1)
 
     out = pymupdf.open()
+    scans = _cleaned_scans(src, model, reuse, dutch)
     for i, pm in enumerate(model.pages):
         if i in reuse:
             out.insert_pdf(old, from_page=i, to_page=i)
         elif pm.kind == "digital" or pm.kind == "image_only":
             out.insert_pdf(red if pm.kind == "digital" else src, from_page=pm.number, to_page=pm.number)
         else:
-            sp = src[pm.number]
-            if sp.rotation:
-                sp.remove_rotation()
             page = out.new_page(width=pm.width, height=pm.height)
-            page.insert_image(page.rect, stream=_clean_scan(sp, pm, model.retype_all, dutch))
+            page.insert_image(page.rect, stream=next(scans))
         if progress:
             progress(pm.number + 1, len(model.pages))
     out.save(out_path, garbage=3, deflate=True)

@@ -414,13 +414,13 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     files = render_outputs(job_dir, model, outputs, title, progress)
     if dutch:
         save_model(model, job_dir / "initial_model.json")
-        make_clean(str(src), doc_fixes.erase_margin(model) if fixes else model, str(job_dir / "editor.pdf"))
         if any(pm.kind == "scanned" for pm in model.pages) or any(p.fit.get("layout_deferred") for p in model.paragraphs()):
             import copy
             editor_model = copy.deepcopy(model)
             editor_model.retype_all = True
-            make_clean(str(src), editor_model, str(job_dir / "editor-all.pdf"))
-            (job_dir / "editor-all.pdf").replace(job_dir / "editor.pdf")
+            make_clean(str(src), editor_model, str(job_dir / "editor.pdf"))
+        else:
+            make_clean(str(src), doc_fixes.erase_margin(model) if fixes else model, str(job_dir / "editor.pdf"))
     overflow = sum(1 for p in model.paragraphs() if p.fit.get("overflow"))
     shrunk = sum(1 for p in model.paragraphs() if p.fit.get("scale", 1) < 0.9)
     if flagged:

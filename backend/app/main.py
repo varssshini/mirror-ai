@@ -157,7 +157,8 @@ async def create_job(
 
 @app.get("/api/jobs")
 def list_jobs():
-    return [j.public() for j in get_store().list()]
+    """For the list and its refresh every few seconds: without the warnings, which only the page of one job shows."""
+    return [{k: v for k, v in j.public().items() if k != "warnings"} for j in get_store().list()]
 
 
 @app.get("/api/jobs/{job_id}")
@@ -222,13 +223,13 @@ def page_preview(job_id: str, kind: str, n: int, w: int = 900):
     w = max(200, min(w, 2000))
     cache = job.dir / "previews" / f"{kind}-{n}-{w}.jpg"
     if not cache.exists():
-        doc = pymupdf.open(src)
-        if not 0 <= n < doc.page_count:
-            raise HTTPException(404, "No such page")
-        page = doc[n]
-        zoom = w / page.rect.width
+        with pymupdf.open(src) as doc:                   # closed at once: Windows cannot replace a file that is open
+            if not 0 <= n < doc.page_count:
+                raise HTTPException(404, "No such page")
+            page = doc[n]
+            zoom = w / page.rect.width
+            pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
         cache.parent.mkdir(exist_ok=True)
-        pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
         cache.write_bytes(pix.tobytes("jpeg", jpg_quality=86))
     return FileResponse(cache, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
 
