@@ -7,6 +7,7 @@
   "languages/sv.py": "f8a56581b35e7034c19f",
   "languages/tr.py": "69b44612c5823308d151",
   "languages/ru.py": "2fff62e89ef4f6dbebcf",
+  "languages/ar.py": "7598fe2e651c978d2bc8",
   "engine/doc_fixes.py": "4fbf0a81b03efcbbbc4a",
   "engine/dutch_layout.py": "56531e2bca09a66c37f5",
   "engine/dutch_scan.py": "2ea65a112c3fccb6d92b",
@@ -21,9 +22,377 @@
   "engine/tr_repair.py": "9ae95e416290aef872ad",
   "engine/tr_words.py": "25cc67fabc0cfb436c61",
   "engine/ru_layout.py": "de1b89c4ebe2306a4d51",
-  "engine/ru_ocr.py": "f95acad40cf51ec53a2c"
+  "engine/ru_ocr.py": "f95acad40cf51ec53a2c",
+  "engine/ar_glyphs.py": "2791d26042ad32b55fae",
+  "engine/ar_inplace.py": "da685b3abb84a6e30997",
+  "engine/ar_layout.py": "dfc5e64cc79cc5b5991a",
+  "engine/ar_scan.py": "f7db4752b5cf233f1668",
+  "engine/ar_text.py": "fa3628ea02b5309a0243",
+  "engine/ar_textfix.py": "74d1782aa57efccc8147",
+  "engine/ar_form_digits.npz": "b7d6e16728c7755daf0c"
  },
  "runs": {
+  "ar>en digital": {
+   "instructions": [
+    "59032ab86e4f179d3df4"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      491.5,
+      96.2,
+      535.0,
+      110.2
+     ],
+     "عقد إيجار",
+     "Zz عقد إيجار",
+     [
+      "Check: Arabic text left in the translation"
+     ],
+     "inplace",
+     14.0
+    ],
+    [
+     "p0-1",
+     [
+      278.3,
+      146.0,
+      535.0,
+      157.0
+     ],
+     "يدفع المستأجر إيجارا قدره 25,700.50 ريال قبل تاريخ 2026/02/01.",
+     "Zz يدفع المستأجر إيجارا قدره 25,700.50 ريال قبل تاريخ 2026/02/01.",
+     [
+      "Rule check: fixed term not used: المستأجر = Tenant",
+      "Check: Arabic text left in the translation"
+     ],
+     "inplace",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      370.6,
+      196.0,
+      535.0,
+      207.0
+     ],
+     "مساحة الوحدة 87.35 متر مربع في الطابق 2.",
+     "Zz مساحة الوحدة 87.35 متر مربع في الطابق 2.",
+     [
+      "Check: Arabic text left in the translation"
+     ],
+     "inplace",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      323.7,
+      246.0,
+      535.0,
+      257.0
+     ],
+     "يلتزم المؤجر بإصلاح العيوب خلال 14 يوما، المادة 4.1.2.",
+     "Zz يلتزم المؤجر بإصلاح العيوب خلال 14 يوما، المادة 4.1.2.",
+     [
+      "Rule check: fixed term not used: المؤجر = Lessor",
+      "Rule check: fixed term not used: المادة = Article",
+      "Check: Arabic text left in the translation"
+     ],
+     "inplace",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      387.3,
+      296.0,
+      535.0,
+      307.0
+     ],
+     "مبلغ الضمان: 28,000.00 ريال (10%)",
+     "Zz مبلغ الضمان: 28,000.00 ريال (10%)",
+     [
+      "Check: Arabic text left in the translation"
+     ],
+     "inplace",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "flagged",
+    "qa"
+   ],
+   "pdf": [
+    "447351e620fda71bb5f8"
+   ],
+   "word": "6684d4b13f319b525a13"
+  },
+  "ar>en scan": {
+   "instructions": [
+    "acdff879f73956076dd0"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.9,
+      97.4,
+      535.0,
+      108.9
+     ],
+     "عقد إيجار",
+     "Zz عقد إيجار",
+     [
+      "Check: Arabic text left in the translation: عقد, إيجار"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      145.4,
+      535.0,
+      157.4
+     ],
+     "يدفع المستأجر إيجارا قدره 25,700.50 ريال قبل تاريخ 2026/02/01.",
+     "Zz يدفع المستأجر إيجارا قدره 25,700.50 ريال قبل تاريخ February 1, 2026.",
+     [
+      "Rule check: fixed term not used: المستأجر = Tenant",
+      "Check: Arabic text left in the translation: يدفع, المستأجر, إيجارا"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      196.2,
+      535.0,
+      207.3
+     ],
+     "مساحة الوحدة 87.35 متر مربع في الطابق 2",
+     "Zz مساحة الوحدة 87.35 متر مربع في الطابق 2",
+     [
+      "Check: Arabic text left in the translation: مساحة, الوحدة, متر"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      246.2,
+      535.0,
+      257.2
+     ],
+     "يلتزم المؤجر بإصلاح العيوب خلال 14 يوماء المادة 4.1.2",
+     "Zz يلتزم المؤجر بإصلاح العيوب خلال 14 يوماء المادة 4.1.2",
+     [
+      "Rule check: fixed term not used: المؤجر = Landlord",
+      "Rule check: fixed term not used: المادة = Article",
+      "Check: Arabic text left in the translation: يلتزم, المؤجر, بإصلاح"
+     ],
+     "calibri",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      179.5,
+      296.1,
+      535.0,
+      307.1
+     ],
+     "مبلغ الضمان: 28,000.00 ريال (%10)",
+     "Zz مبلغ الضمان: 28,000.00 ريال (10%)",
+     [
+      "Check: Arabic text left in the translation: مبلغ, الضمان, ريال"
+     ],
+     "calibri",
+     11.0
+    ]
+   ],
+   "warnings": [
+    "flagged",
+    "ocr",
+    "rule_check"
+   ],
+   "pdf": [
+    "e40528b9b0b5d889e116"
+   ],
+   "word": "a927964cdd01090d90db"
+  },
+  "en>ar digital": {
+   "instructions": [
+    "3adf580337735cf374be"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      535.0,
+      113.0
+     ],
+     "LEASE AGREEMENT",
+     "نص LEASE AGREEMENT",
+     [],
+     "arabic",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      535.0,
+      162.3
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "نص The tenant pays a rent of $1,234.56 on 1 يناير 2026.",
+     [],
+     "arabic",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      535.0,
+      212.3
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "نص The area is 87.35 m² on the 2nd floor.",
+     [],
+     "arabic",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      535.0,
+      262.3
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "نص The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "arabic",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.1,
+      415.5,
+      312.3
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "نص Security deposit: $28,000.00 (10%)",
+     [],
+     "arabic",
+     11.0
+    ]
+   ],
+   "warnings": [],
+   "pdf": [
+    "76a8c868f780fdfa024f"
+   ],
+   "word": "245c7ca61d1fb63c0cdb"
+  },
+  "en>ar scan": {
+   "instructions": [
+    "1d16b00a0c908e8d411b"
+   ],
+   "blocks": [
+    [
+     "p0-0",
+     [
+      60.0,
+      97.3,
+      535.0,
+      113.0
+     ],
+     "LEASE AGREEMENT",
+     "نص LEASE AGREEMENT",
+     [],
+     "arabic",
+     12.0
+    ],
+    [
+     "p0-1",
+     [
+      60.0,
+      150.0,
+      535.0,
+      162.3
+     ],
+     "The tenant pays a rent of $1,234.56 on January 1, 2026.",
+     "نص The tenant pays a rent of $1,234.56 on 1 يناير 2026.",
+     [],
+     "arabic",
+     11.0
+    ],
+    [
+     "p0-2",
+     [
+      60.0,
+      200.0,
+      535.0,
+      212.3
+     ],
+     "The area is 87.35 m² on the 2nd floor.",
+     "نص The area is 87.35 m² on the 2nd floor.",
+     [],
+     "arabic",
+     11.0
+    ],
+    [
+     "p0-3",
+     [
+      60.0,
+      250.0,
+      535.0,
+      262.3
+     ],
+     "The landlord remedies defects within 14 days, clause 4.1.2.",
+     "نص The landlord remedies defects within 14 days, clause 4.1.2.",
+     [],
+     "arabic",
+     11.0
+    ],
+    [
+     "p0-4",
+     [
+      60.0,
+      300.1,
+      415.5,
+      312.3
+     ],
+     "Security deposit: $28,000.00 (10%)",
+     "نص Security deposit: $28,000.00 (10%)",
+     [],
+     "arabic",
+     11.0
+    ]
+   ],
+   "warnings": [],
+   "pdf": [
+    "a9922df8197ac86ecf6a"
+   ],
+   "word": "ba61c8def6d2ce2bbcba"
+  },
   "ru>en digital": {
    "instructions": [
     "79cde5bf50cc2a47bd9e"

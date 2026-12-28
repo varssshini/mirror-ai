@@ -1,4 +1,4 @@
-"""LOCK (V47, Russian V51): French, Italian, Polish, Dutch, Swedish, Turkish and Russian must stay exactly as they are while
+"""LOCK (V47, Russian V51, Arabic V60): French, Italian, Polish, Dutch, Swedish, Turkish, Russian and Arabic must stay exactly as they are while
 other languages are worked on. If this fails, a change leaked into a locked language: limit it to the new language, do not re-record.
 See tools/language_lock.py."""
 import json, os, pathlib, sys, unittest
@@ -21,6 +21,8 @@ def _add(name):
     pair, kind = name.split()
 
     def test(self):
+        if not lock.ready(name):
+            self.skipTest("needs the private ocr_ar folder")
         got = json.loads(json.dumps(lock.run(pair, kind == "scan")))
         for key, value in self.want["runs"][name].items():
             self.assertEqual(got[key], value, f"{name}: {key} changed - this language is locked")

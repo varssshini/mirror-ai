@@ -1,13 +1,14 @@
-"""LOCK of French, Italian, Polish, Dutch, Swedish and Turkish (V47) and Russian (V51), to and from English.
+"""LOCK of French, Italian, Polish, Dutch, Swedish and Turkish (V47), Russian (V51) and Arabic (V60), to and from English.
 
-Records, for each of the 14 directions, the complete instructions sent to the AI and everything the program makes from a
+Records, for each of the 16 directions, the complete instructions sent to the AI and everything the program makes from a
 digital and a scanned sample page with a stand-in AI: texts, positions, flags, warnings, PDF pixels and Word content.
 tests/test_lock_languages.py compares every run with tests/golden/language_lock.json.
 
 Re-record ONLY when the user asks to change one of these languages, or asks for a change to all languages:
     python tools/language_lock.py            Say so in the release notes and look at what changed first.
 To lock one more language, add it below and record only what is new; everything already recorded stays as it is:
-    python tools/language_lock.py --add"""
+    python tools/language_lock.py --add
+Record in a clean copy of the last commit, so that unfinished work in the folder is not recorded."""
 import hashlib, json, os, pathlib, shutil, sys, tempfile, zipfile
 from unittest import mock
 
@@ -18,12 +19,13 @@ sys.path.insert(0, str(ROOT / "backend"))
 GOLD = ROOT / "tests" / "golden" / "language_lock.json"
 ARIAL = "C:/Windows/Fonts/arial.ttf"
 
-LOCKED = ("fr", "it", "nl", "pl", "sv", "tr", "ru")
+LOCKED = ("fr", "it", "nl", "pl", "sv", "tr", "ru", "ar")
 PAIRS = [f"{x}>en" for x in LOCKED] + [f"en>{x}" for x in LOCKED]
 # the languages' own files, and the engine files that exist for one of them
 FILES = [f"languages/{x}.py" for x in LOCKED] + [f"engine/{x}.py" for x in (
     "doc_fixes", "dutch_layout", "dutch_scan", "handwriting", "layout_lock", "pl_layout", "pl_ocr", "stamps", "sv_layout",
-    "tr_layout", "tr_ocr", "tr_repair", "tr_words", "ru_layout", "ru_ocr")]
+    "tr_layout", "tr_ocr", "tr_repair", "tr_words", "ru_layout", "ru_ocr",
+    "ar_glyphs", "ar_inplace", "ar_layout", "ar_scan", "ar_text", "ar_textfix")] + ["engine/ar_form_digits.npz"]
 
 TEXT = {
     "fr": ["CONTRAT DE BAIL", "Le locataire paie un loyer de 1 234,56 € le 1er janvier 2026.", "La surface est de 87,35 m² au 2e étage.",
@@ -40,12 +42,37 @@ TEXT = {
            "Kiraya veren kusurları 14 gün içinde giderir, madde 4.1.2.", "Depozito: 28.000,00 TL (%10)"],
     "ru": ["ДОГОВОР АРЕНДЫ", "Арендатор платит арендную плату 25 700,50 руб. до 01.02.2026.", "Площадь помещения 87,35 кв. м на 2 этаже.",
            "Арендодатель устраняет недостатки в течение 14 дней, пункт 4.1.2.", "Обеспечительный платеж: 28 000,00 руб. (10 %)"],
+    "ar": ["عقد إيجار", "يدفع المستأجر إيجارا قدره 25,700.50 ريال قبل تاريخ 2026/02/01.", "مساحة الوحدة 87.35 متر مربع في الطابق 2.",
+           "يلتزم المؤجر بإصلاح العيوب خلال 14 يوما، المادة 4.1.2.", "مبلغ الضمان: 28,000.00 ريال (10%)"],
     "en": ["LEASE AGREEMENT", "The tenant pays a rent of $1,234.56 on January 1, 2026.", "The area is 87.35 m² on the 2nd floor.",
            "The landlord remedies defects within 14 days, clause 4.1.2.", "Security deposit: $28,000.00 (10%)"],
 }
 
 
+def sample_ar(path, scan):
+    """Right to left with joined letters. The scan is a picture only: it is read with the Arabic text recognition."""
+    d = pymupdf.open(); p = d.new_page(width=595, height=842)
+    css = "@font-face{font-family:X;src:url(arial.ttf)} body{font-family:X;margin:0} p{margin:0}"
+    for i, t in enumerate(TEXT["ar"]):
+        p.insert_htmlbox(pymupdf.Rect(60, 95 + 50 * i, 535, 125 + 50 * i), f'<p dir="rtl" style="font-size:{14 if i == 0 else 11}pt">{t}</p>',
+                         css=css, archive=pymupdf.Archive(os.path.dirname(ARIAL)))
+    p.draw_rect(pymupdf.Rect(175, 290, 540, 318), color=(0, 0, 0), width=0.7)
+    if scan:
+        pix = p.get_pixmap(dpi=150, alpha=False)
+        d = pymupdf.open(); q = d.new_page(width=595, height=842)
+        q.insert_image(q.rect, stream=pix.tobytes("png"))
+    d.save(path)
+
+
+def ready(name: str) -> bool:
+    """Arabic scans need the private ocr_ar folder, which is not in git."""
+    from app.engine import ar_scan
+    return name != "ar>en scan" or bool(ar_scan.find())
+
+
 def sample(path, lang, scan):
+    if lang == "ar":
+        return sample_ar(path, scan)
     d = pymupdf.open(); p = d.new_page(width=595, height=842)
     p.insert_font("ar", fontfile=ARIAL)
     for i, t in enumerate(TEXT[lang]):
@@ -70,24 +97,27 @@ def files() -> dict:
 
 
 def run(pair: str, scan: bool) -> dict:
-    """The whole program on one sample. Tesseract is switched off, so installing it does not disturb the lock."""
-    from app.engine import pipeline, pl_ocr, ru_ocr, tr_ocr, translate
+    """The whole program on one sample. Tesseract is switched off, so installing it does not disturb the lock
+    (except for Arabic scans, which cannot be read without it)."""
+    from app.engine import ar_scan, pipeline, pl_ocr, ru_ocr, tr_ocr, translate
     src, tgt = pair.split(">")
     system = []
+    mark = "نص " if tgt == "ar" else "Zz "              # Arabic words, so that the page is set from right to left
 
     class StandIn(translate.EchoProvider):
         def call(self, prompt, payload):
             system.append(prompt)
-            return json.dumps({"translations": [{"id": s["id"], "text": "Zz " + s["text"]} for s in payload["segments"]],
+            return json.dumps({"translations": [{"id": s["id"], "text": mark + s["text"]} for s in payload["segments"]],
                                "newly_established_terms": []}), {}
 
+    arabic_reader = ar_scan.find()
     folder = pathlib.Path(tempfile.mkdtemp()); job = folder / "job"; job.mkdir()
     try:
         sample(job / "input.pdf", src, scan)
         with mock.patch.object(translate, "make_provider", lambda s: StandIn(s)), \
                 mock.patch.dict(os.environ, {"TESSERACT_CMD": str(folder / "none.exe")}), \
                 mock.patch.object(pl_ocr, "_candidates", lambda: []), mock.patch.object(tr_ocr, "_candidates", lambda: []), \
-                mock.patch.object(ru_ocr, "find", lambda: None):
+                mock.patch.object(ru_ocr, "find", lambda: None), mock.patch.object(ar_scan, "find", lambda: arabic_reader):
             try:
                 res = pipeline.run(job, translate.Settings(provider="anthropic", model="x", source_lang=src, target_lang=tgt,
                                                            glossary={}), ["pdf", "docx"], True, "t", lambda *a: None)
@@ -114,7 +144,11 @@ def record(skip=()) -> dict:
 
 
 if __name__ == "__main__":
+    if set(sys.argv[1:]) - {"--add"}:                    # a mistyped option must never record everything again
+        sys.exit(__doc__)
     if "--add" in sys.argv:
+        if not ready("ar>en scan"):
+            sys.exit("ocr_ar is missing: the Arabic scan cannot be recorded")
         old = json.loads(GOLD.read_text(encoding="utf-8"))
         new = record(skip=old["runs"])
         new = {k: {**new[k], **old[k]} for k in ("files", "runs")}       # what is already locked wins
