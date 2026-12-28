@@ -10,6 +10,7 @@ as a PDF, an editable Word document and a side-by-side review PDF.
 start.bat
 ```
 The first run creates `.venv` and installs `requirements.txt`; then it opens http://localhost:8000.
+The window closes by itself and the app runs in the background; `stop.bat` stops it.
 
 Manual start:
 ```bash

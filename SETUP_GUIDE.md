@@ -23,6 +23,7 @@ python --version
 ```
 Mirror_AI/
 ├── start.bat                  Double-click to install (first time) and run
+├── stop.bat                   Double-click to stop the app
 ├── requirements.txt           Python packages that start.bat installs
 ├── .env.example               Template for API keys (copy it to .env)
 ├── README.md                  How the engine works, and the API
@@ -58,7 +59,9 @@ These folders are created automatically on the first run, so they are not includ
 2. Double-click **`start.bat`**.
    - The first run creates `.venv` and installs the packages. This takes a few minutes.
    - Your browser then opens **http://localhost:8000**.
-   - Keep the black console window open while you use the app. Closing it stops the server.
+   - The black window closes by itself once the app runs. The app keeps running in the background.
+   - Starting again while it runs just opens the browser.
+   - To stop the app, double-click **`stop.bat`**. Shutting down Windows stops it too.
 3. Later runs start in a few seconds.
 
 If the browser opens before the server is ready, wait a moment and refresh the page.
@@ -115,11 +118,12 @@ A page without any text is reported and copied unchanged.
 | Problem | Fix |
 |---|---|
 | "Setup failed. Make sure Python 3.10+ is installed" | Install Python with "Add to PATH" ticked, then delete the `.venv` folder and run `start.bat` again. |
-| Port 8000 already in use | Close the other app using it, or change `--port 8000` in `start.bat`, for example to 8001. |
+| Port 8000 already in use | The app takes the next free port by itself. To get 8000 back, run `stop.bat`, close the other app and start again. |
+| The app does not start | The window stays open and shows why. The same text is in `storage/server.log`. |
 | Package install fails | Run `.venv\Scripts\python -m pip install --upgrade pip`, then `.venv\Scripts\pip install -r requirements.txt`. |
 | "No readable text found" | The PDF has no OCR layer. Run OCR on it first. |
-| Provider shows "no key" | Add the key under **AI keys**, or in `.env`, then restart. |
-| Want a clean start | Stop the app, then delete `storage/` and `LOG/`. They are recreated on the next run. |
+| Provider shows "no key" | Add the key under **AI keys**, or in `.env`, then run `stop.bat` and `start.bat`. |
+| Want a clean start | Run `stop.bat`, then delete `storage/` and `LOG/`. They are recreated on the next run. |
 
 ## 8. Notes
 
