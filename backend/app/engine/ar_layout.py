@@ -269,13 +269,17 @@ def hold(text: str) -> str:
 
 
 def _markup(text: str) -> str:
-    return "".join(part if _TAGS.fullmatch(part) else html.escape(part).replace("\n", "<br/>")
+    def latin(part: str) -> str:                         # Latin words keep their italics, see _fonts()
+        return _LATIN.sub(lambda m: f'<span class="latin">{m.group(0)}</span>', html.escape(part)).replace("\n", "<br/>")
+    return "".join(part if _TAGS.fullmatch(part) else latin(part)
                    for part in re.split(r"(</?(?:b|i|sup|sub)>)", hold(text)))
 
 
 @lru_cache(maxsize=1)
 def _fonts():
-    """(css, archive, regular font): Calibri with all its tables, which joined letters need; else Arial."""
+    """(css, archive, regular font): Calibri with all its tables, which joined letters need; else Arial.
+    Calibri has no italic Arabic letters: family "House" is upright there, so that Arabic never changes to another
+    font (V59). "HouseLatin" has the real italics."""
     files = {k[1:]: v for k, v in BASE14.items() if k[0] == "calibri"}
     if len(files) < 4 or not _font(files[(False, False)]).has_glyph(0x0639):
         arial = {(False, False): "arial.ttf", (True, False): "arialbd.ttf", (False, True): "ariali.ttf", (True, True): "arialbi.ttf"}
@@ -285,8 +289,10 @@ def _fonts():
     archive, css = pymupdf.Archive(), ""
     for (bold, italic), path in files.items():
         archive.add(Path(path).read_bytes(), Path(path).name)
-        css += (f"@font-face{{font-family:House;src:url({Path(path).name});font-weight:{'bold' if bold else 'normal'};"
-                f"font-style:{'italic' if italic else 'normal'}}}")
+        arabic = path if _font(path).has_glyph(0x0639) else files[(bold, False)]
+        for family, file in (("House", arabic), ("HouseLatin", path)):
+            css += (f"@font-face{{font-family:{family};src:url({Path(file).name});font-weight:{'bold' if bold else 'normal'};"
+                    f"font-style:{'italic' if italic else 'normal'}}}")
     return css, archive, _font(files[(False, False)])
 
 
@@ -295,9 +301,11 @@ def _story(p, text: str) -> pymupdf.Story:
     rtl = bool(HAS_ARABIC.search(text))
     align = _OTHER.get(p.align, p.align) if rtl else p.align       # in a right-to-left paragraph MuPDF counts from the right
     side = "right" if rtl else "left"
-    css += (f"body{{font-family:{'House' if archive else 'sans-serif'};font-size:{p.size}pt;line-height:{p.pitch / p.size:.3f};margin:0;"
+    house = "House" if rtl else "HouseLatin"
+    css += (f"body{{font-family:{house if archive else 'sans-serif'};font-size:{p.size}pt;line-height:{p.pitch / p.size:.3f};margin:0;"
             f"color:#{p.color:06x};font-weight:{'bold' if p.bold else 'normal'};font-style:{'italic' if p.italic else 'normal'}}}"
             f"p{{margin:0;text-align:{align};text-indent:{p.indent:.1f}pt;padding-{side}:{max(0.0, -p.indent):.1f}pt}}"
+            + (".latin{font-family:HouseLatin}" if archive else "") +
             "sup{font-size:62%;vertical-align:super}sub{font-size:62%;vertical-align:sub}")
     body = _markup(text) if rtl else "".join(x if _TAGS.fullmatch(x) else html.escape(x) for x in re.split(r"(</?(?:b|i|sup|sub)>)", text))
     return pymupdf.Story(f'<p dir="{"rtl" if rtl else "ltr"}">{body}</p>', user_css=css, archive=archive)
@@ -412,6 +420,7 @@ def word_paragraph(it, before: float, cont_left: float, cont_right: float) -> st
         parts.append((text[pos:], True))
         for part, arabic in parts:
             if part:
-                run = _run_xml(part, "Calibri", it.fs, bold, italic, p.color, script)
+                upright = arabic and rtl                 # Calibri has no italic Arabic letters (V59)
+                run = _run_xml(part, "Calibri", it.fs, bold, italic and not upright, p.color, script)
                 runs += run.replace("</w:rPr>", "<w:rtl/></w:rPr>") if arabic and rtl else run
     return f'<w:p {W_NS}>{ppr}{runs}</w:p>'
