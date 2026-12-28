@@ -90,13 +90,22 @@ def _source(job_dir: Path) -> Path:
     if reread.exists():
         return reread
     nowm = job_dir / "nowm.pdf"          # the working copy without watermarks
-    return nowm if nowm.exists() else job_dir / "input.pdf"
+    if nowm.exists():
+        return nowm
+    from .ar_textfix import path_of      # Arabic: the copy with the repaired text layer, if there is one
+    return path_of(job_dir)
 
 
 def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_glossary: bool,
         title: str, progress: ProgressFn) -> dict:
     t0 = time.time()
     src = job_dir / "input.pdf"
+    text_warnings: list = []
+    if settings.source_lang == "ar":                     # Arabic only: repair the text layer on a copy, if it needs it
+        from . import ar_textfix
+        note = ar_textfix.prepare(job_dir)
+        src = ar_textfix.path_of(job_dir)
+        text_warnings = [{"type": "text_repair", "message": note["warning"]}] if note["warning"] else []
     doc = pymupdf.open(src)
     if not doc.needs_pass:  # an Italian document is handled as Italian, whatever was picked
         found = languages.detect(" ".join(p.get_text() for p in doc))
@@ -104,7 +113,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
             settings.source_lang = found
     from . import ar_inplace
     if ar_inplace.applies(doc, settings):                # digital Arabic -> English: the pages stay, only the Arabic is replaced
-        return ar_inplace.run(job_dir, settings, outputs, use_default_glossary, title, progress)
+        result = ar_inplace.run(job_dir, settings, outputs, use_default_glossary, title, progress)
+        return {**result, "warnings": text_warnings + result["warnings"]}
     wm_rows: list = []
     from . import watermark
     arabic_scan = settings.source_lang == "ar" and not doc.needs_pass and any(classify_page(p) != "digital" for p in doc)
@@ -138,7 +148,7 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     model = analyze(doc, lambda i, n: progress("analyze", 2 + 18 * i / n, f"Reading layout: page {i} of {n}"),
                     **({"arabic": True} if settings.source_lang == "ar" else {}))
     model.source_lang, model.target_lang = settings.source_lang, settings.target_lang
-    warnings = []
+    warnings = text_warnings
     if "ar" in (settings.source_lang, settings.target_lang) and settings.provider != "none":
         from .ar_layout import join_clauses
         join_clauses(model)

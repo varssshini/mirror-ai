@@ -2,7 +2,7 @@
 replaced by English at the same position.
 
 is_scan()      invisible text over a picture is a scan: this module refuses it (ar_scan.py reads scans)
-repair_*()     /ActualText, /ReversedChars and the letter tables of the fonts, on a copy of the file
+(ar_textfix.py has already repaired the text layer, on a copy of the file)
 read()         Arabic runs with their exact places -> units (one line, or the lines of one paragraph or cell)
 chains()       a sentence that runs over several units is translated as one text and shared out again in reading order
 render()       only the unit rectangles are erased; English in Calibri / Carlito, in the original colour
@@ -16,7 +16,6 @@ import base64
 import html
 import re
 import time
-import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -26,7 +25,7 @@ import numpy as np
 import pymupdf
 
 from . import analyze as an
-from . import ar_text, calibri_pdf
+from . import ar_text, ar_textfix, calibri_pdf
 from .model import DocModel, Page, Paragraph
 from .protect import needs_translation, restore
 from .typeset import BASE14, Plan
@@ -48,126 +47,6 @@ _ENDS = re.compile(r"[.:;؛!?؟]\W*$")
 # ---------------------------------------------------------------- 1. real text?
 def is_scan(page) -> bool:
     return an.classify_page(page) == "scanned"
-
-
-# ---------------------------------------------------------------- 2. repair
-_TOKEN = re.compile(rb"%[^\r\n]*|\((?:[^()\\]|\\.)*\)|<<|>>|<[0-9A-Fa-f\s]*>|/[^\s()<>\[\]{}/%]*|[\[\]{}()]|[^\s()<>\[\]{}/%]+", re.S)
-
-
-def _string_end(data: bytes, at: int) -> int:
-    """End of a (string) that may hold brackets of its own."""
-    depth = 0
-    while at < len(data):
-        c = data[at]
-        if c == 0x5c:
-            at += 1
-        elif c == 0x28:
-            depth += 1
-        elif c == 0x29:
-            depth -= 1
-            if not depth:
-                return at + 1
-        at += 1
-    return len(data)
-
-
-def _tokens(data: bytes):
-    at = 0
-    while m := _TOKEN.search(data, at):
-        start, at = m.span()
-        if data[start:start + 1] == b"(":
-            at = _string_end(data, start)
-        yield data[start:at], start, at
-        if data[start:at] == b"ID":                      # picture data inside the page: not text
-            end = re.compile(rb"\sEI(?=\s|$)").search(data, at)
-            at = end.end() if end else len(data)
-
-
-def strip_marks(data: bytes) -> bytes:
-    """A content stream without /ActualText entries and /ReversedChars marks. What is drawn does not change."""
-    if b"/ActualText" not in data and b"/ReversedChars" not in data:
-        return data
-    out, last, value_of = [], 0, None
-    for token, a, b in _tokens(data):
-        if value_of is not None:                         # the string after /ActualText
-            out.append(data[last:value_of])
-            last, value_of = b, None
-        elif token == b"/ActualText":
-            value_of = a
-        elif token == b"/ReversedChars":
-            out += [data[last:a], b"/Span"]
-            last = b
-    return b"".join(out) + data[last:]
-
-
-def _letters_of(value: str) -> str:
-    """One entry of a font's letter table: ordinary letters, no leading blanks, lam-alef in the order it is read."""
-    text = unicodedata.normalize("NFKC", value)
-    text = text.lstrip() if len(text) > 1 and text.strip() else text
-    return text[::-1] if re.fullmatch("[اأإآ]ل", text) else text
-
-
-def repair_marks(doc) -> int:
-    """Before reading. In place; the caller passes a copy. -> how many places were changed"""
-    done, streams = 0, set()
-    for page in doc:
-        streams |= set(page.get_contents()) | {x[0] for x in page.get_xobjects()}
-    for x in streams:
-        old = doc.xref_stream(x) or b""
-        new = strip_marks(old)
-        if new != old:
-            doc.update_stream(x, new)
-            done += 1
-    for x in range(1, doc.xref_length()):                # named property lists and the structure tree
-        if doc.xref_get_key(x, "ActualText")[0] == "string":
-            doc.xref_set_key(x, "ActualText", "null")
-            done += 1
-    return done
-
-
-def repair_letters(doc) -> int:
-    """After reading: ordinary letters in the letter tables. ar_text.py needs the joined forms (beginning, middle, end of
-    a word) that this takes away, to see where a word ends; the second reader and the finished file are better off without."""
-    done = 0
-    for x in {f[0] for page in doc for f in page.get_fonts(full=True)}:
-        kind, value = doc.xref_get_key(x, "ToUnicode")
-        if kind != "xref":
-            continue
-        stream = int(value.split()[0])
-        cmap = (doc.xref_stream(stream) or b"").decode("latin-1")
-        table = calibri_pdf._mapping(cmap)
-        new = {c: _letters_of(v) for c, v in table.items()}
-        wide = re.search(r"begincodespacerange\s*<(\w+)>", cmap)
-        if new != table and wide and len(wide.group(1)) == 4:
-            doc.update_stream(stream, calibri_pdf._cmap(new))
-            done += 1
-    return done
-
-
-def _bag(text: str) -> Counter:
-    text = unicodedata.normalize("NFKC", text).translate({0x6cc: 0x64a, 0x649: 0x64a, 0x6be: 0x647, 0x6c1: 0x647, 0x6a9: 0x643})
-    return Counter(c for c in western(ar_text.plain_letters(text)) if _LETTERS.match(c) or c.isdigit())
-
-
-def second_reading(data: bytes, pages: list[str]) -> list[dict]:
-    """Letters and digits per page, compared with another PDF reader (pypdf). Order plays no part."""
-    try:
-        from pypdf import PdfReader
-    except ImportError:
-        return []
-    import io
-    out = []
-    reader = PdfReader(io.BytesIO(data))
-    for n, mine in enumerate(pages):
-        try:
-            other = _bag(reader.pages[n].extract_text() or "")
-        except Exception:  # noqa: BLE001 - the comparison is a check, not a step of the work
-            out.append({"page": n + 1, "same": None, "missing": "", "extra": ""})
-            continue
-        own = _bag(mine)
-        out.append({"page": n + 1, "same": own == other, "missing": "".join((other - own).elements()),
-                    "extra": "".join((own - other).elements())})
-    return out
 
 
 # ---------------------------------------------------------------- 3. runs
@@ -843,7 +722,7 @@ body{{font:14px Calibri,Arial,sans-serif;margin:24px;color:#222}}table{{border-c
 padding:6px 8px;vertical-align:top;text-align:left}}.ok{{color:#087a3d}}.bad{{color:#b00020;font-weight:bold}}img{{max-width:460px;border:1px solid #ddd;margin:2px}}
 </style></head><body><h1>QA report: Arabic to English, in place</h1>
 <table><tr><th>Check</th><th>Result</th><th>Details</th></tr>{''.join(rows)}</table>
-<p>Repaired before reading: {repaired['marks']} text mark(s), {repaired['letter tables']} letter table(s) of fonts.</p>
+<p>Repaired before reading: {repaired['markers']} text mark(s), {repaired['tables']} letter table(s) of fonts.</p>
 <h2>Blocks to look at</h2><table><tr><th>Block</th><th>Size</th><th>Reason</th><th>Arabic</th><th>English</th><th>Original / result</th></tr>
 {shown or '<tr><td colspan=6>None</td></tr>'}</table>
 <h2>Good to know</h2><ul><li>In narrow cells the English is set smaller than the Arabic was.</li>
@@ -863,14 +742,14 @@ def applies(doc, settings) -> bool:
 def verify(job_dir: Path, stage: Path, model: DocModel) -> dict:
     """stage/out/translated.pdf against job_dir/input.pdf, and the report beside it. Also after an edit."""
     source = _upright(job_dir / "input.pdf")
-    work = pymupdf.open("pdf", source.tobytes())
-    marks = repair_marks(work)
+    work = _upright(ar_textfix.path_of(job_dir))
     sheets = read(work)
-    tables = repair_letters(work)
-    readings = second_reading(work.tobytes(), [s.text for s in sheets])
+    note = ar_textfix.note_of(job_dir)
+    repaired = {k: note[k] if note.get("used") else 0 for k in ("markers", "tables")}
+    readings = ar_textfix.second_reading(work.tobytes(), [s.text for s in sheets])
     with pymupdf.open(stage / "out/translated.pdf") as result:
         found = check(source, result, model, sheets)
-        report(source, result, model, found, readings, {"marks": marks, "letter tables": tables}, stage / "out" / REPORT)
+        report(source, result, model, found, readings, repaired, stage / "out" / REPORT)
     found["readers differ"] = [r["page"] for r in readings if r["same"] is False]
     return found
 
@@ -906,11 +785,10 @@ def run(job_dir: Path, settings, outputs: list[str], use_default_glossary: bool,
     from .translate import DEFAULT_GLOSSARY
     from ..languages import ar
     t0 = time.time()
-    work = _upright(job_dir / "input.pdf")
+    work = _upright(ar_textfix.path_of(job_dir))
     if any(is_scan(p) for p in work):
         raise ValueError(SCAN)
     progress("analyze", 2, f"Reading {work.page_count} page(s) in place")
-    repair_marks(work)
     sheets = read(work)
     empty = [n + 1 for n, p in enumerate(work) if an.classify_page(p) == "image_only" and p.get_images()]
     settings.glossary = {**(DEFAULT_GLOSSARY.get(("ar", "en"), {}) if use_default_glossary else {}), **ar.GLOSSARY, **ar.IN_PLACE_GLOSSARY,
@@ -925,7 +803,6 @@ def run(job_dir: Path, settings, outputs: list[str], use_default_glossary: bool,
     ordinals.apply(model, "en", "ar")
     lay_out(model, sheets)
     progress("clean", 80, "Removing the Arabic text, nothing else")
-    repair_letters(work)
     erase(work, model)
     work.save(job_dir / "clean.pdf", garbage=3, deflate=True)
     files = render_outputs(job_dir, model, outputs, title, progress)
