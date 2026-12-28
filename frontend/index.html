@@ -169,9 +169,11 @@
             </div>
             <label class="check small"><input type="checkbox" id="show-boxes" /> <span>Show text boxes</span></label>
             <div class="view-modes" role="group" aria-label="Zoom">
-              <button class="chip" id="zoom-out" type="button" aria-label="Zoom out">−</button>
-              <button class="chip" id="zoom-fit" type="button">Fit width</button>
-              <button class="chip" id="zoom-in" type="button" aria-label="Zoom in">+</button>
+              <button class="chip" id="zoom-out" type="button" aria-label="Zoom out" title="Ctrl + −">−</button>
+              <span id="zoom-label" aria-live="polite">100%</span>
+              <button class="chip" id="zoom-in" type="button" aria-label="Zoom in" title="Ctrl + +">+</button>
+              <button class="chip" id="zoom-fit" type="button" title="Ctrl + 0">Fit width</button>
+              <button class="chip" id="zoom-page" type="button">Fit page</button>
               <button class="chip" id="full" type="button">Full screen</button>
               <button class="chip" id="hide-text" type="button">Hide text panel</button>
             </div>

@@ -349,6 +349,8 @@ legend { padding: 0; margin-bottom: 8px; }
 .table-light { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .table-light.single { grid-template-columns: minmax(0, 1fr); }
 .sheet-scroll { overflow: auto; height: 85vh; cursor: grab; }
+.view-modes[aria-label="Zoom"] { flex-wrap: wrap; }
+#zoom-label { min-width: 46px; text-align: center; align-self: center; font-size: 13px; font-variant-numeric: tabular-nums; }
 .proof.full { position: fixed; inset: 0; z-index: 50; background: var(--desk-deep); padding: var(--s3); overflow: auto; }
 .proof.full .sheet-scroll { height: calc(100vh - 140px); }
 .proof.full .segments { max-height: calc(100vh - 24px); top: 0; }

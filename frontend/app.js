@@ -479,16 +479,62 @@ const redo = (view) => step(view, view.redo, view.undo, "after");
 
 // ---- zoom, full screen, synced scrolling
 function setupZoom(view) {
-  let zoom = 1;
+  let zoom = 1, fitted = false;                        // fitted: "Fit page" stays on until another zoom is chosen
   const light = $("#light");
   const frames = $$(".sheet-scroll", light);
-  const set = (z) => {
-    zoom = Math.min(4, Math.max(0.5, z));
-    $$(".sheet-frame", light).forEach((f) => (f.style.width = `${zoom * 100}%`));
+  const sheet = (box) => $(".sheet-frame", box);
+  const visible = () => frames.filter((box) => box.clientWidth);
+  const middle = (box = visible()[0]) => box && { box, x: box.clientWidth / 2, y: box.clientHeight / 2 };
+  const under = (box, clientX, clientY) => {
+    const r = box.getBoundingClientRect();
+    return { box, x: clientX - r.left - box.clientLeft, y: clientY - r.top - box.clientTop };
   };
-  $("#zoom-in").addEventListener("click", () => set(zoom * 1.25));
-  $("#zoom-out").addEventListener("click", () => set(zoom / 1.25));
-  $("#zoom-fit").addEventListener("click", () => set(1));
+  // A spot of the page, in page widths: it stays the same however large the page is drawn.
+  const spotAt = ({ box, x, y }) => {
+    const w = sheet(box).getBoundingClientRect().width;
+    return w ? { x: (box.scrollLeft + x) / w, y: (box.scrollTop + y) / w } : null;
+  };
+  const bring = (spot, { box, x, y }) => {             // the spot goes under the anchor, in both panes at once
+    const w = sheet(box).getBoundingClientRect().width;
+    const left = spot.x * w - x, top = spot.y * w - y;
+    for (const b of visible()) { b.scrollLeft = left; b.scrollTop = top; }
+  };
+  let centre = null;                                   // what is in the middle now, for when the panes change size
+  const sizes = new Map();
+  const size = (box) => `${box.clientWidth}x${box.clientHeight}`;
+  const note = () => {
+    for (const box of frames) sizes.set(box, size(box));
+    const at = middle();
+    if (at) centre = spotAt(at) ?? centre;
+  };
+  const pageZoom = () => {                             // the zoom at which the whole page is visible
+    const box = visible()[0], img = box && $("img", box);
+    return img?.naturalWidth ? Math.min(1, (box.offsetHeight - 1) / ((box.offsetWidth * img.naturalHeight) / img.naturalWidth)) : 1;
+  };
+  // Every zoom goes through here. anchor: the point of a pane that must not move; spot: what belongs there.
+  const setZoom = (z, anchor = middle(), spot = anchor && spotAt(anchor)) => {
+    zoom = Math.min(4, Math.max(Math.min(0.5, pageZoom()), z));
+    fitted = false;
+    for (const box of frames) sheet(box).style.width = `${zoom * 100}%`;
+    if (spot) bring(spot, anchor);
+    $("#zoom-label").textContent = `${Math.round(zoom * 100)}%`;
+    note();
+  };
+  const fitPage = () => { setZoom(pageZoom()); fitted = true; };
+  view.zoom = { in: () => setZoom(zoom * 1.25), out: () => setZoom(zoom / 1.25), width: () => setZoom(1), page: fitPage };
+  $("#zoom-in").addEventListener("click", view.zoom.in);
+  $("#zoom-out").addEventListener("click", view.zoom.out);
+  $("#zoom-fit").addEventListener("click", view.zoom.width);
+  $("#zoom-page").addEventListener("click", view.zoom.page);
+  // full screen, text panel, view and window size also change the size of the page: the middle stays the middle
+  const observer = new ResizeObserver(() => {
+    if (!light.isConnected) return observer.disconnect();
+    if (!visible().length || frames.every((box) => sizes.get(box) === size(box))) return;
+    if (fitted) fitPage();
+    else if (centre) bring(centre, middle());
+    note();
+  });
+  frames.forEach((box) => { observer.observe(box); $("img", box).addEventListener("load", () => fitted && fitPage()); });
   $("#full").addEventListener("click", () => {
     const on = $("#proof").classList.toggle("full");
     $("#full").textContent = on ? "Exit full screen" : "Full screen";
@@ -500,7 +546,25 @@ function setupZoom(view) {
   light.addEventListener("wheel", (e) => {
     if (!e.ctrlKey) return;
     e.preventDefault();
-    set(e.deltaY < 0 ? zoom * 1.1 : zoom / 1.1);
+    const box = e.target.closest(".sheet-scroll");     // a pinch on a touchpad arrives here too
+    setZoom(e.deltaY < 0 ? zoom * 1.1 : zoom / 1.1, box ? under(box, e.clientX, e.clientY) : middle());
+  }, { passive: false });
+  let pinch = null;                                    // two fingers on a touch screen
+  const fingers = (box, [a, b]) => ({ apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+    at: under(box, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2) });
+  light.addEventListener("touchstart", (e) => {
+    const box = e.target.closest(".sheet-scroll");
+    pinch = null;
+    if (e.touches.length !== 2 || !box) return;
+    e.preventDefault();
+    const f = fingers(box, e.touches);
+    pinch = { box, apart: f.apart || 1, zoom, spot: spotAt(f.at) };
+  }, { passive: false });
+  light.addEventListener("touchmove", (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const f = fingers(pinch.box, e.touches);
+    setZoom((pinch.zoom * f.apart) / pinch.apart, f.at, pinch.spot);
   }, { passive: false });
   for (const box of frames) {
     box.addEventListener("scroll", () => {
@@ -509,6 +573,7 @@ function setupZoom(view) {
         if (Math.abs(other.scrollTop - box.scrollTop) > 1) other.scrollTop = box.scrollTop;
         if (Math.abs(other.scrollLeft - box.scrollLeft) > 1) other.scrollLeft = box.scrollLeft;
       }
+      if (frames.every((b) => sizes.get(b) === size(b))) note();   // not while a change of size is still being handled
     });
     box.addEventListener("pointerdown", (e) => {  // drag to move a zoomed page
       if (e.target.closest(".box") || e.pointerType !== "mouse") return;
@@ -539,6 +604,12 @@ function setupViewer(view) {
       return k === "y" || e.shiftKey ? redo(view) : undo(view);
     }
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+    const zoomKey = { "+": "in", "=": "in", "-": "out", "_": "out", "0": "width" }[e.key];
+    if (zoomKey && (e.ctrlKey || e.metaKey) && !e.altKey) {         // the page, not the browser window
+      if ($("#proof").hidden || document.activeElement?.isContentEditable || $("dialog[open]")) return;
+      e.preventDefault();
+      return view.zoom[zoomKey]();
+    }
     if (e.key === "ArrowRight") showPage(view, view.page + 1);
     if (e.key === "ArrowLeft") showPage(view, view.page - 1);
   });
