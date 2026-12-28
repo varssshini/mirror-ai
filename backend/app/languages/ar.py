@@ -171,6 +171,8 @@ GLOSSARY: dict = {
     "عقد الإيجار": "Lease", "المؤجر": "Landlord", "المستأجر": "Tenant", "الطرفان": "the two Parties",
     "مبلغ التأمين": "security deposit", "البند": "Section", "المادة": "Article", "الملحق": "Annex",
 }
+# digital PDFs translated in place (engine/ar_inplace.py): the terms of the unified Saudi contract form
+IN_PLACE_GLOSSARY: dict = {"المؤجر": "Lessor", "منصة إيجار": "Ejar platform", "شبكة إيجار": "Ejar network"}
 TO_ARABIC_GLOSSARY: dict = {
     "Lease": "عقد الإيجار", "Landlord": "المؤجر", "Tenant": "المستأجر", "Section": "القسم", "Article": "المادة",
     "Clause": "البند", "Paragraph": "الفقرة", "Exhibit": "المرفق", "Schedule": "الجدول", "Annex": "الملحق",
@@ -315,9 +317,11 @@ def _to_arabic(m, flags: list[str]) -> str | None:
     return g["ref"] or g["mark"] or g["keep"]
 
 
-def protect(text: str, src: str) -> tuple[str, list[str], list[str]]:
-    """-> (text with placeholders, their values in the target language, notes for the reviewer)."""
+def protect(text: str, src: str, as_shown: bool = False) -> tuple[str, list[str], list[str]]:
+    """-> (text with placeholders, their values in the target language, notes for the reviewer).
+    as_shown: a figure or date without Arabic letters keeps the form it has on the page (01/02/2026)."""
     from ..engine.protect import TOKEN, protect as general
+    text = western(text) if src == "ar" else text
     flags: list[str] = []
     values: list[str] = []
     out: list[str] = []
@@ -332,7 +336,7 @@ def protect(text: str, src: str) -> tuple[str, list[str], list[str]]:
     rx, make, pos = (_AR_RX, _to_english, 0) if src == "ar" else (_EN_RX, _to_arabic, 0)
     fixed = [m.span() for m in re.finditer(r"[\w.+-]+@[\w-]+\.[\w.-]+|(?:https?://|www\.)\S+", text)]
     for m in rx.finditer(text):
-        if any(s < m.end() and m.start() < e for s, e in fixed):
+        if any(s < m.end() and m.start() < e for s, e in fixed) or as_shown and not HAS_ARABIC.search(m.group()):
             continue
         value = make(m, flags)
         if value is None:

@@ -8,7 +8,7 @@ from typing import Callable, Optional
 
 import pymupdf
 
-from .analyze import analyze
+from .analyze import analyze, classify_page
 from .clean import make_clean
 from .docx_export import export_docx
 from .model import DocModel
@@ -102,9 +102,14 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         found = languages.detect(" ".join(p.get_text() for p in doc))
         if found != "auto":
             settings.source_lang = found
+    from . import ar_inplace
+    if ar_inplace.applies(doc, settings):                # digital Arabic -> English: the pages stay, only the Arabic is replaced
+        return ar_inplace.run(job_dir, settings, outputs, use_default_glossary, title, progress)
     wm_rows: list = []
     from . import watermark
-    if not doc.needs_pass and watermark.enabled_for(settings.source_lang, settings.target_lang):
+    arabic_scan = settings.source_lang == "ar" and not doc.needs_pass and any(classify_page(p) != "digital" for p in doc)
+    if not doc.needs_pass and not arabic_scan and watermark.enabled_for(settings.source_lang, settings.target_lang):
+        # (on an Arabic scan the shaded rows of the payment table were taken for a watermark and smudged)
         progress("analyze", 1, "Removing watermarks from the working copy")
         try:
             wm_rows = watermark.remove_watermarks(src, job_dir / "nowm.pdf")  # the uploaded file is never modified
@@ -189,13 +194,18 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
     if wm_rows:
         warnings.append({"type": "watermark", "message": watermark.summarize(wm_rows)})
     image_pages = [pm.number + 1 for pm in model.pages if pm.kind == "image_only"]
-    if image_pages and settings.source_lang == "ar":     # scans are not read yet: nothing doubtful goes to the AI
-        warnings.append({"type": "no_text", "pages": image_pages,
-                         "message": f"Page(s) {', '.join(map(str, image_pages))} are scans. Arabic scans cannot be read yet; "
-                                    "these pages are copied unchanged and are NOT translated."})
-        if len(image_pages) == len(model.pages):
-            raise ValueError("This Arabic PDF is a scan. Arabic scans cannot be read yet, only PDFs with real text. "
-                             "Nothing was sent to the AI.")
+    if settings.source_lang == "ar" and any(pm.kind != "digital" for pm in model.pages):
+        from . import ar_scan
+        if image_pages and not ar_scan.find() and len(image_pages) == len(model.pages):
+            raise ValueError(ar_scan.MISSING)
+        if image_pages:
+            warnings.append({"type": "no_text", "pages": image_pages,
+                             "message": f"Page(s) {', '.join(map(str, image_pages))}: no Arabic text was found on the scan "
+                                        "(empty, or drawings only). These pages are copied unchanged and are NOT translated."})
+        read = [pm.number + 1 for pm in model.pages if pm.kind == "scanned"]
+        if read:
+            warnings.append({"type": "ocr", "message": f"Arabic text recognition: page(s) {', '.join(map(str, read))} were read from "
+                             "the scan. Compare names, amounts and dates in running text with the original."})
     elif image_pages:
         warnings.append({"type": "no_text", "pages": image_pages,
                          "message": f"Page(s) {', '.join(map(str, image_pages))} have no text layer. "
@@ -408,6 +418,8 @@ def run(job_dir: Path, settings: Settings, outputs: list[str], use_default_gloss
         ar_layout.apply(model)
     elif house:
         house_style.apply(model)                         # after cleaning, which needs the source's own sizes
+        if arabic_translation and arabic_scan:
+            ar_layout.settle(model)
     elif settings.provider != "none":
         warnings.append({"type": "layout_review", "message": "Calibri is not installed on this computer: the "
                          "translation was set in the source's own fonts and sizes."})

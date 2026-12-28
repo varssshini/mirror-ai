@@ -175,12 +175,14 @@ class Reading(unittest.TestCase):
         with pymupdf.open("pdf", pdf([(100, self.TEXT, "rtl")])) as d:
             pix = d[0].get_pixmap(dpi=100)
         scan = pymupdf.open(); scan.new_page().insert_image(pymupdf.Rect(0, 0, 595, 842), pixmap=pix)
-        with self.assertRaisesRegex(ValueError, "Arabic PDF is a scan"):
+        from app.engine import ar_scan                           # since V55 scans are read, if the recognition is installed
+        with mock.patch.object(ar_scan, "find", lambda: None), self.assertRaisesRegex(ValueError, "Arabic PDF is a scan"):
             run(scan.tobytes(), "ar", "en", {})
 
 
 @unittest.skipUnless(WINDOWS, "needs the Windows fonts")
 class WholeDocument(unittest.TestCase):
+    @mock.patch("app.engine.ar_inplace.ENABLED", False)     # V56 has its own tests; this way stays for documents with scans
     def test_arabic_to_english(self):
         model, res, words, _, seen, _ = run(pdf([(100, "عقد إيجار", "rtl"), (160, "يدفع المستأجر 28,000.00 ر.س في 01/02/2026", "rtl"),
                                                  (220, "٢٨٬٠٠٠ ر.س", "rtl")]), "ar", "en",

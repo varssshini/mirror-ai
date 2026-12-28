@@ -96,7 +96,11 @@ def _cleaned_scans(src, model: DocModel, reuse, dutch: bool):
             sp = src[pm.number]
             if sp.rotation:
                 sp.remove_rotation()
-            waiting.append(pool.submit(_clean_scan, page_image(sp, 300 if dutch else SCAN_DPI), sp.rect.width, pm,
+            worker, dpi = _clean_scan, 300 if dutch else SCAN_DPI
+            if model.source_lang == "ar":                # Arabic only (V55): letters of any colour on any colour
+                from .ar_scan import clean as worker
+                dpi = 200
+            waiting.append(pool.submit(worker, page_image(sp, dpi), sp.rect.width, pm,
                                        model.retype_all, dutch))
         while waiting:
             yield waiting.popleft().result()

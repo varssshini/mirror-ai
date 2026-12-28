@@ -699,7 +699,7 @@ def _merge_cells(own: list[tuple], extra: list[tuple]) -> list[tuple]:
 
 # --------------------------------------------------------------------------- entry
 def analyze(doc: pymupdf.Document, progress=None, script_tags: bool = True, arabic: bool = False) -> DocModel:
-    """arabic: the source is Arabic, which is read from right to left (ar_text.py). Digital pages only."""
+    """arabic: the source is Arabic, which is read from right to left (ar_text.py; scans: ar_scan.py)."""
     pages = []
     for i, page in enumerate(doc):
         if page.rotation:
@@ -720,8 +720,12 @@ def analyze(doc: pymupdf.Document, progress=None, script_tags: bool = True, arab
         if arabic and kind == "digital":
             from .ar_text import paragraphs as arabic_paragraphs
             pm.paragraphs, pm.skipped_lines = arabic_paragraphs(page, i, cells, rules, pw, ph)
-        elif arabic:
-            pm.kind = "image_only"                       # a scan: its text layer cannot be trusted, the page stays as it is
+        elif arabic:                                     # a scan: its text layer cannot be trusted, the picture is read
+            from . import ar_scan
+            pm.kind, pm.cells, pm.rules = "image_only", [], []
+            if ar_scan.find():
+                pm.paragraphs, pm.cells = ar_scan.paragraphs(page, i, pw, ph)
+                pm.kind = "scanned" if pm.paragraphs else "image_only"
         elif kind != "image_only":
             lines, skipped = extract_lines(page, cells, script_tags)
             if kind == "scanned" and img is not None:

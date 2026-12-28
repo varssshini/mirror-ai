@@ -21,16 +21,26 @@ from .model import retyped
 from .typeset import BASE14, FONT_DIRS, Plan, _font, paragraph_text
 from ..languages.ar import HAS_ARABIC
 
+FORM = "scan-form"                                       # see ar_scan.py
+
 FAMILY = "arabic"
 LRM = "\u200e"
 _TAGS = re.compile(r"</?(?:b|i|sup|sub)>")
-_MARKER = re.compile(r"\(?(?:\d{1,3}(?:\.\d{1,3})*|[A-Za-z\u0621-\u064a]|[ivxIVX]{1,5})[.)\-]{0,2}|[•▪●○·–-]")
+_MARKER = re.compile(r"\(?(?:[\d\u0660-\u0669]{1,3}(?:[./-][\d\u0660-\u0669]{1,3})*|[A-Za-z\u0621-\u064a]|[ivxIVX]{1,5})[.)\-]{0,2}|[•▪●○·–-]")
 _OTHER = {"left": "right", "right": "left"}
 
 
 # ---------------------------------------------------------------- sides
 def _rows_meet(a, b) -> bool:
     return min(a[3], b[3]) - max(a[1], b[1]) > 0.3 * min(a[3] - a[1], b[3] - b[1])
+
+
+def _centred(p, pm) -> bool:
+    """The value of a form row: other print on both sides of it, or in the middle of its column."""
+    row = [q for q in pm.paragraphs if q is not p and _rows_meet(q.bbox, p.bbox)]
+    gap_l = p.bbox[0] - max([q.bbox[2] for q in row if q.bbox[2] <= p.bbox[0] + 1] + [p.cell[0]])
+    gap_r = min([q.bbox[0] for q in row if q.bbox[0] >= p.bbox[2] - 1] + [p.cell[2]]) - p.bbox[2]
+    return gap_l > 12 and gap_r > 12
 
 
 def swap_sides(model) -> None:
@@ -53,8 +63,8 @@ def swap_sides(model) -> None:
                 if box[id(q)][0] - box[id(m)][2] < 72 and id(q) not in markers:
                     markers[id(m)], markers[id(q)] = q, m
         for p in pm.paragraphs:
-            if not p.lines:
-                continue
+            if not p.lines or pm.kind == "scanned" and not retyped(p, pm.kind, model.retype_all):
+                continue                                                 # what stays on the scan stays where it is
             if from_arabic and not HAS_ARABIC.search(p.source) and re.search("[A-Za-z]", p.source):
                 b = box[id(p)]
                 if p.cell or b[0] - left > 12 or b[2] > right - 0.15 * w or \
@@ -66,6 +76,20 @@ def swap_sides(model) -> None:
             if p.cell:
                 c = flip(p.cell)
                 pad = max(1.5, min(x0 - c[0], c[2] - x1, 6))
+                if p.font == FORM:                                       # label | value | label: every column keeps its side
+                    align = "center" if p.align == "center" or _centred(p, pm) else _OTHER.get(p.align, p.align)
+                    align = {"justify": "left"}.get(align, align)
+                    p.align = {"left": "right", "right": "left"}.get(align, align)
+                    c = p.cell
+                    lo, hi = c[0] + 1.5, c[2] - 1.5
+                    if align == "center":
+                        half = min((p.bbox[0] + p.bbox[2]) / 2 - lo, hi - (p.bbox[0] + p.bbox[2]) / 2)
+                        lo, hi = (p.bbox[0] + p.bbox[2]) / 2 - half, (p.bbox[0] + p.bbox[2]) / 2 + half
+                    else:
+                        lo, hi = (lo, p.bbox[2]) if p.align == "right" else (p.bbox[0], hi)
+                    p.bbox = (round(min(lo, p.bbox[0]), 2), y0, round(max(hi, p.bbox[2]), 2), y1)
+                    p.avail = (p.bbox[0], p.avail[1], p.bbox[2], p.avail[3])
+                    continue
                 new = (c[0] + pad, y0, c[2] - pad, y1)
                 near = [box[id(q)] for q in pm.paragraphs if q is not p and q.cell == p.cell and _rows_meet(box[id(q)], (x0, y0, x1, y1))]
                 new = (max([new[0]] + [b[2] + 4 for b in near if b[2] <= x0 + 1]), y0,
@@ -99,6 +123,52 @@ def swap_sides(model) -> None:
             p.avail = (p.bbox[0], p.avail[1], p.bbox[2], p.avail[3])
 
 
+def settle(model) -> None:
+    """From an Arabic scan: a translation with more lines than the source is centred in its table cell, so that it does not
+    run over the line below. The size of the type is not touched."""
+    for pm in model.pages:
+        for p in pm.paragraphs:                                      # "2. notify" in a table is an item of a list, not a heading
+            if p.cell and not p.bold and p.size == house_style.SMALL_HEADER_PT and re.match(r"\s*\d{1,2}\.\s", p.source):
+                p.pitch, p.size = p.pitch * house_style.SMALL_LINE_PT / p.size, house_style.SMALL_LINE_PT
+        free = sorted((p for p in pm.paragraphs if not p.cell and p.lines and retyped(p, pm.kind, model.retype_all)), key=lambda p: p.bbox[1])
+        for a in free:                                               # closer lines before a clause runs into the next one
+            tops = [min(q.bbox[1], q.lines[0].get("bar", q.bbox[1])) for q in pm.paragraphs if q is not a and q.lines and q.bbox[1] > a.bbox[3] - 2
+                    and min(q.bbox[2], a.bbox[2]) - max(q.bbox[0], a.bbox[0]) > 3]
+            for _ in range(8):
+                if not tops or not a.pitch or house_style._extent(house_style.plan(a, paragraph_text(a), pm))[3] <= min(tops) - 2 \
+                        or a.pitch <= 1.12 * a.size:
+                    break
+                a.pitch = max(1.1 * a.size, 0.95 * a.pitch)
+        cells: dict = {}
+        for p in pm.paragraphs:
+            if p.cell and p.lines and retyped(p, pm.kind, model.retype_all):
+                cells.setdefault(tuple(round(v / 3) for v in p.cell), []).append(p)
+        for ps in cells.values():
+            ps.sort(key=lambda p: p.bbox[1])
+            top, low = ps[0].cell[1] + 1, ps[0].cell[3] - 1
+            mine = {id(p) for p in ps}
+            for q in pm.paragraphs:                                  # print that stays: the English line under an Arabic label
+                if id(q) in mine or not q.lines or min(q.bbox[2], ps[0].cell[2]) - max(q.bbox[0], ps[0].cell[0]) < 3 \
+                        or not ps[0].cell[1] < (q.bbox[1] + q.bbox[3]) / 2 < ps[0].cell[3] or retyped(q, pm.kind, model.retype_all):
+                    continue
+                if q.bbox[1] >= ps[-1].bbox[1]:
+                    low = min(low, q.bbox[1] - 0.5)
+                else:
+                    top = max(top, q.bbox[3] + 0.5)
+            ink = [house_style._extent(house_style.plan(p, paragraph_text(p), pm)) for p in ps]
+            shorter = (ps[0].bbox[3] - ps[0].bbox[1]) - (ink[0][3] - ink[0][1]) if len(ps) == 1 and len(ps[0].lines) > 1 else 0
+            if shorter < 4 and ink[0][1] >= top - 0.5 and ink[-1][3] <= low + 0.5 and all(a[3] <= b[1] + 1 for a, b in zip(ink, ink[1:])):
+                continue
+            total = sum(i[3] - i[1] for i in ink) + 1.5 * (len(ink) - 1)
+            y = max(top, (top + low - total) / 2)
+            for p, i in zip(ps, ink):
+                dy = round(y - i[1], 2)
+                p.bbox = (p.bbox[0], p.bbox[1] + dy, p.bbox[2], p.bbox[3] + dy)
+                p.avail = (p.avail[0], min(p.avail[1], p.bbox[1]), p.avail[2], max(p.avail[3], p.bbox[3]))
+                p.lines = [{**ln, "baseline": ln["baseline"] + dy} for ln in p.lines]
+                y += i[3] - i[1] + 1.5
+
+
 _CLAUSE = re.compile(r"\s*(?:<b>)?\(?(?:\d{1,3}(?:\.\d{1,3})*|[A-Za-z\u0621-\u064a]|[ivx]{1,5})[.)\-]{0,2}(?:</b>)?\s+\S")
 
 
@@ -118,11 +188,13 @@ def _join_wrapped(model) -> None:
         for b in pm.paragraphs:
             a = out[-1] if out else None
             end = _TAGS.sub("", a.source).rstrip()[-1:] if a else ""
-            if (a and a.translate and b.translate and a.lines and b.lines and not a.cell and not b.cell and len(a.lines) > 1
+            if (a and a.translate and b.translate and a.lines and b.lines and not a.cell and not b.cell
+                    and (len(a.lines) > 1 or pm.kind == "scanned" and len(b.lines) > 1 and re.match(r"\d{1,2}(?:-\d{1,2})+ ", a.source))
                     and wide(a) and wide(b) and a.bold == b.bold and abs(a.size - b.size) < 0.1 * b.size
                     and abs(a.bbox[2] - b.bbox[2]) < 4 and HAS_ARABIC.search(a.source) and HAS_ARABIC.search(b.source)
                     and not _LIST.match(b.source) and (end not in ".:;؛!?؟" or end == ":" and _AMOUNT.match(b.source))
-                    and 0 < b.lines[0]["baseline"] - a.lines[-1]["baseline"] < 1.25 * (a.lines[-1]["baseline"] - a.lines[-2]["baseline"])):
+                    and 0 < b.lines[0]["baseline"] - a.lines[-1]["baseline"]
+                    < 1.25 * abs((a if len(a.lines) > 1 else b).lines[-1]["baseline"] - (a if len(a.lines) > 1 else b).lines[-2]["baseline"])):
                 a.bbox = (min(a.bbox[0], b.bbox[0]), a.bbox[1], max(a.bbox[2], b.bbox[2]), b.bbox[3])
                 a.avail = (min(a.avail[0], b.avail[0]), a.avail[1], max(a.avail[2], b.avail[2]), max(a.avail[3], b.avail[3]))
                 a.source, a.lines, a.flags = a.source.rstrip() + " " + b.source.lstrip(), a.lines + b.lines, a.flags + b.flags

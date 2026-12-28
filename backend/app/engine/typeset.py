@@ -281,6 +281,9 @@ def paragraph_text(p: Paragraph, use_target: bool = True) -> str:
 
 
 def render_pdf(model: DocModel, clean_path: str, out_path: str, use_target: bool = True) -> None:
+    if any(p.family == "inplace" for p in model.paragraphs()):   # digital Arabic -> English only
+        from .ar_inplace import render
+        return render(model, clean_path, out_path)
     doc = pymupdf.open(clean_path)
     from .calibri_pdf import fix_text_layer, font_xrefs
     source_fonts = font_xrefs(doc)

@@ -333,7 +333,8 @@ function paintJobHeader(view) {
   const engine = j.provider === "none" ? "Layout check, no AI" : `${p?.label || j.provider} · ${j.model}`;
   $("#job-meta").textContent = `${j.source_lang === "auto" ? "Detected language" : langName(j.source_lang)} → ${langName(j.target_lang)} · ${engine}${usedText(j)}`;
   const dl = $("#downloads");
-  const items = [["pdf", "PDF"], ["docx", "Word"], ["review", "Side-by-side PDF"]].filter(([k]) => j.outputs.includes(k));
+  const items = [["pdf", "PDF"], ["docx", "Word"], ["review", "Side-by-side PDF"], ["report", "QA report"]]
+    .filter(([k]) => (k === "report" ? j.files?.report : j.outputs.includes(k)));
   dl.innerHTML = items.map(([k, label]) => {
     const ready = j.status !== "error" && j.files?.[k];
     const wanted = view.wanted?.has(k), late = j.building?.includes(k) || (j.status === "running" && j.files?.[k]);

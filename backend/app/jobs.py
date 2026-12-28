@@ -395,9 +395,13 @@ class JobStore:
                     else:
                         shutil.copy2(job.dir / "clean.pdf", stage / "clean.pdf")
                     pipeline.render_outputs(stage, model, ["pdf"], Path(job.filename).stem, self._progress(job))
+                    from .engine import ar_inplace
+                    checked = ar_inplace.verify(job.dir, stage, model) if ar_inplace.owns(model) else None
                     with self.commit:
                         (job.dir / "out").mkdir(exist_ok=True)
                         swap(stage / "out/translated.pdf", job.dir / "out/translated.pdf")
+                        if checked:
+                            swap(stage / "out" / ar_inplace.REPORT, job.dir / "out" / ar_inplace.REPORT)
                         (stage / "clean.pdf").replace(job.dir / "clean.pdf")
                         (stage / "model.json").replace(model_path)
                         for n in recleaned:
@@ -416,7 +420,9 @@ class JobStore:
                 job.warnings = [w for w in job.warnings if w.get("type") not in ("flagged", "overflow", "export")]
                 if dutch and job.stats["overflow"]:
                     job.warnings.append({"type":"overflow","count":job.stats["overflow"],"message":f"{job.stats['overflow']} segment(s) exceed their allocated area."})
-                if flagged:
+                if checked:
+                    job.warnings = [w for w in job.warnings if w.get("type") != "qa"] + ar_inplace.warnings_of(model, checked)
+                elif flagged:
                     job.warnings.append({"type": "flagged", "count": flagged,
                                          "message": f"{flagged} segment(s) need a look (missing placeholder or failed translation)."})
                 job.status, job.stage, job.progress, job.message = "done", "done", 100.0, f"Saved {changed} edit(s)"

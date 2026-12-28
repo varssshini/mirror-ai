@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 LOG/
 ocr_ru/
+ocr_ar/

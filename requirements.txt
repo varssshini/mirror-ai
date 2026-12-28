@@ -11,3 +11,4 @@ openai>=1.60
 anthropic>=0.60
 pydantic>=2.7
 python-dotenv>=1.0
+pypdf>=5.0

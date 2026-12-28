@@ -320,8 +320,9 @@ def _flip(box, w):
     return (w - box[2], box[1], w - box[0], box[3])
 
 
-def paragraphs(page, number: int, cells: list, rules: list, pw: float, ph: float) -> tuple[list[Paragraph], int]:
-    lines, skipped, doubtful = lines_of(page, cells)
+def paragraphs(page, number: int, cells: list, rules: list, pw: float, ph: float, given=None) -> tuple[list[Paragraph], int]:
+    """given: the lines of a scanned page, already read (ar_scan.py)."""
+    lines, skipped, doubtful = given or lines_of(page, cells)
     text = " ".join(ln.text for ln in lines)
     arabic_page = len(re.findall(f"[{_LETTER}]", text)) > len(re.findall("[A-Za-z]", text))
     rtl = [ln for ln in lines if HAS_ARABIC.search(ln.text) or (arabic_page and not re.search("[A-Za-z]", ln.text))]

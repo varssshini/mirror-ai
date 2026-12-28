@@ -186,6 +186,7 @@ DOWNLOAD_NAMES = {"pdf": ("out/translated.pdf", "application/pdf", ".pdf"),
                   "docx": ("out/translated.docx",
                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".docx"),
                   "review": ("out/review.pdf", "application/pdf", "_side-by-side.pdf"),
+                  "report": ("out/qa_report.html", "text/html", "_qa-report.html"),
                   "original": ("input.pdf", "application/pdf", ".pdf")}
 
 
