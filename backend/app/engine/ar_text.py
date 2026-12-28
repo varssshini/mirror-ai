@@ -20,6 +20,9 @@ from .model import Line, Paragraph, Word
 from ..languages.ar import _LETTER, HAS_ARABIC, plain_letters, western
 
 _MIRROR = str.maketrans("()[]{}<>«»", ")(][}{><»«")
+_VARIANTS = str.maketrans("ھہیک", "ههيك")                # some fonts store the Persian / Urdu form of an Arabic letter
+_LEAD_DOT = re.compile(r"\.(?=[A-Za-z][A-Za-z ]*$)")     # ".ID No" / "966...+": a right-to-left program moved the sign
+_END_PLUS = re.compile(r"(\d{8,15})\+$")
 LOST = "\ue0ff"                                         # stands for a drawn shape without a known letter
 LOST_NOTE = "Check this text against the original: the PDF stores a blank where it shows a letter or sign"
 DOUBT = "Check the figures against the original: the PDF stores letters and figures that differ from what it shows"
@@ -185,7 +188,9 @@ def _units(page) -> tuple[list, int, bool]:
 
 def _letters(c: str) -> str:
     """One character of the PDF as ordinary text. Vowel marks and invisible direction signs are left out."""
-    text = western(plain_letters(c))
+    text = western(plain_letters(c)).translate(_VARIANTS)
+    if c in "\ufbfc\ufbfd":                              # Persian yeh at the end of a word is drawn without dots
+        text = "ى"
     return "" if text and all(unicodedata.category(x) in ("Mn", "Cf") for x in text) else text
 
 
@@ -351,6 +356,9 @@ def paragraphs(page, number: int, cells: list, rules: list, pw: float, ph: float
         p.id = f"p{number}-{i}"
         if HAS_ARABIC.search(p.source) or arabic_page and re.search(r"\d", p.source):
             p.translate = True                           # also a cell with only an amount or a date: ar.py writes it
+        if arabic_page and _LEAD_DOT.match(p.source):
+            p.source = p.source[1:] + "."
+        p.source = _END_PLUS.sub(r"+\1", p.source) if arabic_page and _END_PLUS.fullmatch(p.source) else p.source
         if doubtful and re.search(r"\d", p.source):
             p.flags = [DOUBT]
         if LOST in p.source:

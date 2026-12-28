@@ -118,6 +118,22 @@ class Reading(unittest.TestCase):
     TEXT = "يلتزم المستأجر بدفع ٢٥٬٧٠٠٫٥٠ ريال (الطرفان) ولا يجوز التأجير لشركة ABC Holdings LLC في 15/01/2026"
     WANT = "يلتزم المستأجر بدفع 25,700.50 ريال (الطرفان) ولا يجوز التأجير لشركة ABC Holdings LLC في 15/01/2026"
 
+    def test_layout_of_a_form(self):
+        """V54: labels at the Arabic margin move together, a clause wrapped twice is one block, letter variants, moved signs."""
+        long = "يحق للمالك زيادة معدل الرسوم الإضافية مرة واحدة خلال مدة العقد وذلك من خلال تزويد"
+        rows = [(60, "Tenancy End Date", "rtl"), (100, "ھذا بتاريخ 1435/4/3 ھـ", "rtl"), (140, ".ID No", "rtl"),
+                (200, long, "rtl"), (217, "المستأجر بإشعار", "rtl"), (234, long, "rtl"), (251, "قبل ذلك.", "rtl")]
+        model = read(pdf(rows))
+        model.source_lang, model.target_lang = "ar", "en"
+        ar_layout.join_clauses(model)
+        got = [p.source for p in model.paragraphs()]
+        self.assertEqual(got, ["Tenancy End Date", "هذا بتاريخ 1435/4/3 هـ", "ID No.", f"{long} المستأجر بإشعار {long} قبل ذلك."])
+        self.assertEqual(ar.protect(got[1], "ar")[1], ["1435/4/3 AH"])
+        ar_layout.swap_sides(model)
+        starts = [p.bbox[0] for p in model.paragraphs()]
+        self.assertLess(max(starts) - min(starts), 8)
+        self.assertEqual({p.align for p in model.paragraphs()} - {"left", "justify"}, set())
+
     def test_reading_order(self):
         self.assertEqual([p.source for p in read(pdf([(100, self.TEXT, "rtl")])).paragraphs()], [self.WANT])
 

@@ -53,8 +53,14 @@ def swap_sides(model) -> None:
                 if box[id(q)][0] - box[id(m)][2] < 72 and id(q) not in markers:
                     markers[id(m)], markers[id(q)] = q, m
         for p in pm.paragraphs:
-            if not p.lines or (from_arabic and not HAS_ARABIC.search(p.source) and re.search("[A-Za-z]", p.source)):
-                continue                                                 # English in an Arabic document stays
+            if not p.lines:
+                continue
+            if from_arabic and not HAS_ARABIC.search(p.source) and re.search("[A-Za-z]", p.source):
+                b = box[id(p)]
+                if p.cell or b[0] - left > 12 or b[2] > right - 0.15 * w or \
+                        any(q is not p and _rows_meet(box[id(q)], b) for q in free):
+                    continue                                             # English in an Arabic document stays
+                p.align, p.indent = "right", 0.0                                  # a line of its own at the Arabic margin goes with the text
             x0, y0, x1, y1 = box[id(p)]
             align = _OTHER.get(p.align, p.align) if from_arabic else p.align
             if p.cell:
@@ -96,8 +102,39 @@ def swap_sides(model) -> None:
 _CLAUSE = re.compile(r"\s*(?:<b>)?\(?(?:\d{1,3}(?:\.\d{1,3})*|[A-Za-z\u0621-\u064a]|[ivx]{1,5})[.)\-]{0,2}(?:</b>)?\s+\S")
 
 
+_AMOUNT = re.compile(r"\s*[\d.,]+\s*(?:ريال|درهم|دينار|جنيه|دولار|﷼)")
+
+
+def _join_wrapped(model) -> None:
+    """From Arabic: a text wrapped twice (long line, short rest, long line ...) is one paragraph while its sentence runs on."""
+    from .ar_text import _LIST
+    for pm in model.pages:
+        free = [p for p in pm.paragraphs if not p.cell and p.lines]
+        if not free:
+            continue
+        column = max(p.bbox[2] for p in free) - min(p.bbox[0] for p in free)
+        wide = lambda p: p.lines[0]["bbox"][2] - p.lines[0]["bbox"][0] > 0.8 * column  # noqa: E731
+        out: list = []
+        for b in pm.paragraphs:
+            a = out[-1] if out else None
+            end = _TAGS.sub("", a.source).rstrip()[-1:] if a else ""
+            if (a and a.translate and b.translate and a.lines and b.lines and not a.cell and not b.cell and len(a.lines) > 1
+                    and wide(a) and wide(b) and a.bold == b.bold and abs(a.size - b.size) < 0.1 * b.size
+                    and abs(a.bbox[2] - b.bbox[2]) < 4 and HAS_ARABIC.search(a.source) and HAS_ARABIC.search(b.source)
+                    and not _LIST.match(b.source) and (end not in ".:;؛!?؟" or end == ":" and _AMOUNT.match(b.source))
+                    and 0 < b.lines[0]["baseline"] - a.lines[-1]["baseline"] < 1.25 * (a.lines[-1]["baseline"] - a.lines[-2]["baseline"])):
+                a.bbox = (min(a.bbox[0], b.bbox[0]), a.bbox[1], max(a.bbox[2], b.bbox[2]), b.bbox[3])
+                a.avail = (min(a.avail[0], b.avail[0]), a.avail[1], max(a.avail[2], b.avail[2]), max(a.avail[3], b.avail[3]))
+                a.source, a.lines, a.flags = a.source.rstrip() + " " + b.source.lstrip(), a.lines + b.lines, a.flags + b.flags
+            else:
+                out.append(b)
+        pm.paragraphs = out
+
+
 def join_clauses(model) -> None:
     """Before translation: "1.1 text" whose next lines stand under the text and not under the number is one clause."""
+    if model.source_lang == "ar":
+        _join_wrapped(model)
     for pm in model.pages:
         w = pm.width
         flip = (lambda b: (w - b[2], b[1], w - b[0], b[3])) if model.source_lang == "ar" else (lambda b: tuple(b))
